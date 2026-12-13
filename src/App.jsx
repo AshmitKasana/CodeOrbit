@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext'
 import Header from './components/Header'
 import Footer from './components/Footer'
 import CommandPalette from './components/CommandPalette'
+import UpdateLogDialog from './components/UpdateLogDialog'
 import ProtectedRoute from './components/ProtectedRoute'
 import PageFade from './components/PageFade'
 import OrbitMark from './components/OrbitMark'
@@ -156,6 +157,7 @@ export default function App() {
         {!isOAuthPopup && (
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} theme={theme} onToggleTheme={toggleTheme} />
         )}
+        {!isOAuthPopup && <UpdateLogDialog />}
       </div>
     </AuthProvider>
   )
