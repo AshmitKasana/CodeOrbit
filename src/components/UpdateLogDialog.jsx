@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, BookOpen, Layers, MessageCircleQuestion, Sparkles, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Layers, MessageCircleQuestion, ServerCog, Sparkles, X } from 'lucide-react'
 import OrbitMark from './OrbitMark'
 import { slugify } from '../utils/helpers'
 
-export const LATEST_UPDATE_ID = 'v2.4-dec-2026'
+export const LATEST_UPDATE_ID = 'v2.5-dec-2026'
 const STORAGE_KEY = 'code-orbit:seen-update'
 
 const UPDATES = [
@@ -132,7 +132,7 @@ export default function UpdateLogDialog() {
                 </span>
                 <div>
                   <span className="inline-flex items-center gap-1 rounded-full border border-signal/30 bg-signal/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-signal">
-                    <Sparkles size={10} /> Release v2.4
+                    <Sparkles size={10} /> Release v2.5
                   </span>
                   <h2 id="update-log-title" className="mt-1 font-display text-lg font-bold text-slate-900 dark:text-white">
                     What&apos;s New in Code Orbit
@@ -151,6 +151,23 @@ export default function UpdateLogDialog() {
 
             {/* Changelog entries */}
             <div className="max-h-[60vh] space-y-3.5 overflow-y-auto px-6 py-5">
+              {/* Backend In-Progress Banner */}
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 dark:border-amber-400/25 dark:bg-amber-400/[0.07]">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-300">
+                    <ServerCog size={15} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                      Work In Progress · Backend
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                      Backend work is currently in progress (cloud sync, server-side persistence, and API upgrades). Every guide, practice problem, roadmap tracker, and interview question works smoothly on this browser in the meantime.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {UPDATES.map((item) => (
                 <div
                   key={item.title}

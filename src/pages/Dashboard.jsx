@@ -1,31 +1,37 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Award,
   Bookmark,
   BookOpen,
+  Check,
   CheckCircle2,
   Code2,
   Compass,
+  Eye,
   Flame,
+  History,
   Lock,
   MessageCircleQuestion,
   Route,
+  Settings,
   Sparkles,
   Target,
+  Zap,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../hooks/useAuth'
 import { getBookmarks, getHistory, getRoadmapProgress, scopedKey, slugify } from '../utils/helpers'
-import { computeStats, evaluateBadges, getActivity, recentDays } from '../lib/progress'
-import { getReviewed, QUESTIONS } from '../lib/questionBank'
+import { computeStats, evaluateBadges, getActivity, recentDays, recordActivity } from '../lib/progress'
+import { getReviewed, QUESTIONS, setReviewed as saveQuestionReviewed } from '../lib/questionBank'
 import { ROADMAP, TOPIC_CATALOG } from '../utils/constants'
 import SearchBar from '../components/SearchBar'
 import Reveal, { revealItem } from '../components/Reveal'
 import { openUpdateLogDialog } from '../components/UpdateLogDialog'
 
 const SOLVED_KEY = 'dsa-ai:solved-practice'
+const DAILY_GOAL = 3
 
 function loadSolvedCount(userId) {
   try {
@@ -43,6 +49,11 @@ export default function Dashboard() {
   const { user } = useAuth()
   const navigate = useNavigate()
 
+  const [savedTab, setSavedTab] = useState('bookmarks')
+  const [reviewedIds, setReviewedIds] = useState(() => getReviewed(user?.id))
+  const [activityTick, setActivityTick] = useState(0)
+  const [dailyRevealed, setDailyRevealed] = useState(false)
+
   const displayName =
     user?.user_metadata?.name ||
     user?.user_metadata?.full_name ||
@@ -55,18 +66,27 @@ export default function Dashboard() {
   const bookmarks = useMemo(() => getBookmarks(user?.id), [user?.id])
   const progress = useMemo(() => getRoadmapProgress(user?.id), [user?.id])
   const solvedCount = useMemo(() => loadSolvedCount(user?.id), [user?.id])
-  const reviewedCount = useMemo(() => getReviewed(user?.id).length, [user?.id])
+  const reviewedCount = reviewedIds.length
 
-  const activity = useMemo(() => getActivity(user?.id), [user?.id])
+  const activity = useMemo(() => getActivity(user?.id), [user?.id, activityTick])
   const stats = useMemo(() => computeStats(activity, progress), [activity, progress])
   const badges = useMemo(() => evaluateBadges(stats, ROADMAP.length), [stats])
   const week = useMemo(() => recentDays(activity, 7), [activity])
   const earnedCount = badges.filter((b) => b.earned).length
+  const todayActions = week[week.length - 1]?.total || 0
+  const dailyGoalPct = Math.min(100, Math.round((todayActions / DAILY_GOAL) * 100))
 
   const completed = ROADMAP.filter((step) => progress[step.id] === 'Completed')
   const nextRoadmapStep = ROADMAP.find((step) => progress[step.id] !== 'Completed') || ROADMAP[0]
   const progressPct = Math.round((completed.length / ROADMAP.length) * 100)
   const continueLearning = history[0]
+
+  // Deterministic Question of the Day based on UTC date
+  const dailyQuestion = useMemo(() => {
+    const dayIndex = Math.floor(Date.now() / 86_400_000) % QUESTIONS.length
+    return QUESTIONS[dayIndex] || QUESTIONS[0]
+  }, [])
+  const dailyDone = reviewedIds.includes(dailyQuestion?.id)
 
   const recommended = useMemo(() => {
     const seen = new Set([...bookmarks.map((b) => b.slug), ...history.map((h) => h.slug)])
@@ -84,6 +104,16 @@ export default function Dashboard() {
   function open(topic, slug) {
     navigate(`/learn/${slug || slugify(topic)}`, { state: { rawQuery: topic } })
   }
+
+  function handleMarkDailyReviewed() {
+    if (!dailyQuestion || dailyDone) return
+    const next = saveQuestionReviewed(dailyQuestion.id, true, user?.id)
+    setReviewedIds(next)
+    recordActivity(user?.id, 'question')
+    setActivityTick((t) => t + 1)
+  }
+
+  const savedItems = savedTab === 'bookmarks' ? bookmarks : history
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
@@ -104,7 +134,7 @@ export default function Dashboard() {
           Welcome back, {displayName}.
         </h1>
         <p className="mx-auto mt-2.5 max-w-xl text-sm text-slate-500 dark:text-slate-400">
-          Pick up where you left off, track your roadmap milestones, or jump straight into a new topic.
+          Pick up where you left off, track your roadmap milestones, or complete today&apos;s interview drill.
         </p>
 
         <div className="mx-auto mt-6 max-w-xl">
@@ -149,12 +179,15 @@ export default function Dashboard() {
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
               <Flame size={15} className="text-signal" /> Your Orbit
             </div>
-            <div className="flex items-center gap-3 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <CheckCircle2 size={13} className="text-signal" /> {solvedCount} solved
               </span>
               <span className="inline-flex items-center gap-1">
                 <Target size={13} className="text-signal" /> {reviewedCount} Q&amp;As reviewed
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-surface-border dark:text-slate-300">
+                Daily goal: {Math.min(todayActions, DAILY_GOAL)}/{DAILY_GOAL} ({dailyGoalPct}%)
               </span>
             </div>
           </div>
@@ -231,6 +264,68 @@ export default function Dashboard() {
           </div>
         </motion.div>
 
+        {/* Daily Interview Drill Card */}
+        {dailyQuestion && (
+          <motion.div variants={revealItem} className="card p-6 md:col-span-2 lg:col-span-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
+                <Zap size={15} className="text-signal" /> Daily Interview Drill
+                <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:border-surface-border dark:text-slate-400">
+                  {dailyQuestion.difficulty}
+                </span>
+              </div>
+              <Link to="/interview" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                Open Question Bank →
+              </Link>
+            </div>
+
+            <p className="mt-3 font-display text-base font-semibold text-slate-900 dark:text-white">
+              {dailyQuestion.question}
+            </p>
+
+            {dailyRevealed ? (
+              <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm dark:border-surface-border dark:bg-white/[0.025]">
+                <p className="font-medium text-slate-900 dark:text-white">{dailyQuestion.shortAnswer}</p>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {dailyQuestion.detailedAnswer}
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleMarkDailyReviewed}
+                    disabled={dailyDone}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      dailyDone
+                        ? 'border border-signal/30 bg-signal/10 text-signal'
+                        : 'btn-primary py-1.5 text-xs'
+                    }`}
+                  >
+                    <Check size={13} /> {dailyDone ? 'Reviewed (+3 XP earned)' : 'Mark Reviewed (+3 XP)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDailyRevealed(false)}
+                    className="btn-secondary py-1.5 text-xs"
+                  >
+                    Hide Answer
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setDailyRevealed(true)} className="btn-secondary py-1.5 text-xs">
+                  <Eye size={13} /> Reveal Answer
+                </button>
+                {dailyDone && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-signal">
+                    <CheckCircle2 size={13} /> Completed today
+                  </span>
+                )}
+              </div>
+            )}
+          </motion.div>
+        )}
+
         {/* Continue & Roadmap Card */}
         <motion.div variants={revealItem} className="card flex h-full flex-col justify-between p-6">
           <div>
@@ -289,27 +384,50 @@ export default function Dashboard() {
           </div>
         </motion.div>
 
-        {/* Bookmarks & Recent Card */}
+        {/* Bookmarks & Recent Tabs Card */}
         <motion.div variants={revealItem} className="card flex h-full flex-col justify-between p-6">
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm font-semibold text-slate-500 dark:text-slate-400">
-                <Bookmark size={15} /> Bookmarks ({bookmarks.length})
-              </span>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="inline-flex rounded-lg border border-slate-200/80 bg-slate-100/60 p-0.5 text-xs dark:border-surface-border dark:bg-white/[0.03]">
+                <button
+                  type="button"
+                  onClick={() => setSavedTab('bookmarks')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
+                    savedTab === 'bookmarks'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  <Bookmark size={12} /> Bookmarks ({bookmarks.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSavedTab('recent')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
+                    savedTab === 'recent'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-white/10 dark:text-white'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  <History size={12} /> Recent ({history.length})
+                </button>
+              </div>
               <Link
                 to="/bookmarks"
                 className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               >
-                View All
+                Manage
               </Link>
             </div>
-            {bookmarks.length === 0 && history.length === 0 ? (
+            {savedItems.length === 0 ? (
               <p className="text-sm leading-relaxed text-slate-400">
-                Save topics as you study to build your personal revision list right here.
+                {savedTab === 'bookmarks'
+                  ? 'Save topics as you study to build your personal revision list right here.'
+                  : 'Topics you open will automatically appear here for quick access.'}
               </p>
             ) : (
               <div className="flex flex-wrap gap-1.5">
-                {(bookmarks.length > 0 ? bookmarks : history).slice(0, 6).map((item) => (
+                {savedItems.slice(0, 6).map((item) => (
                   <button
                     key={item.slug + (item.timestamp || '')}
                     onClick={() => open(item.title || item.query, item.slug)}
@@ -321,8 +439,11 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-          <div className="mt-4 pt-3 text-xs text-slate-400 border-t border-slate-200/70 dark:border-surface-border/70">
-            {history.length} recent {history.length === 1 ? 'visit' : 'visits'} recorded on this browser
+          <div className="mt-4 flex items-center justify-between border-t border-slate-200/70 pt-3 text-xs text-slate-400 dark:border-surface-border/70">
+            <span>Synced locally to your account</span>
+            <Link to="/settings" className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white">
+              <Settings size={11} /> Settings
+            </Link>
           </div>
         </motion.div>
 
@@ -345,7 +466,7 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
-          <div className="mt-4 pt-3 border-t border-slate-200/70 dark:border-surface-border/70">
+          <div className="mt-4 border-t border-slate-200/70 pt-3 dark:border-surface-border/70">
             <Link
               to="/topics"
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-900 hover:underline dark:text-white"
