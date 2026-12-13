@@ -52,7 +52,7 @@ export const TOPIC_CATALOG = {
   'Data Structures': [
     'Arrays', 'Strings', 'Linked List', 'Stack', 'Queue', 'Deque', 'Hash Table',
     'Trees', 'Binary Tree', 'Binary Search Tree', 'Heap', 'Trie', 'Graphs',
-    'Disjoint Set', 'Segment Tree', 'Fenwick Tree',
+    'Disjoint Set', 'Segment Tree', 'Fenwick Tree', 'Skip List',
   ],
   'Algorithms': [
     'Searching', 'Sorting', 'Recursion', 'Backtracking', 'Greedy',
@@ -61,7 +61,7 @@ export const TOPIC_CATALOG = {
   'Patterns & Techniques': [
     'Two Pointers', 'Sliding Window', 'Prefix Sum', 'Binary Search', 'Monotonic Stack',
     'Bit Manipulation', 'Fast & Slow Pointers', 'Merge Intervals',
-    'Top K Elements', "Kadane's Algorithm", 'Binary Search on Answer', 'Cyclic Sort',
+    'Top K Elements', "Kadane's Algorithm", 'Binary Search on Answer', 'Cyclic Sort', 'Rate Limiting',
   ],
   'Graphs & Trees': [
     'BFS', 'DFS', 'Topological Sort', 'Union-Find', 'Binary Tree Traversals',
@@ -75,7 +75,7 @@ export const TOPIC_CATALOG = {
   ],
   'Advanced': [
     "Dijkstra's Algorithm", 'Bellman-Ford', 'Floyd-Warshall', "Kruskal's Algorithm",
-    "Prim's Algorithm", 'KMP Algorithm', 'Rabin-Karp', "Tarjan's Algorithm",
+    "Prim's Algorithm", 'KMP Algorithm', 'Rabin-Karp', "Tarjan's Algorithm", 'Consistent Hashing',
   ],
 }
 
@@ -213,6 +213,26 @@ export const PATTERN_DECISION_GUIDE = [
     whenToUse: 'Greedy fails, choices affect future subproblems, and recursive subproblems repeat.',
     examples: ['Coin Change', '0/1 Knapsack', 'Longest Increasing Subsequence', 'Edit Distance'],
   },
+  {
+    id: 'prefix-sum',
+    symptom: 'Repeated subarray range-sum queries or counting subarrays summing to K',
+    pattern: 'Prefix Sum & Hash Map',
+    topic: 'Prefix Sum',
+    time: 'O(n)',
+    space: 'O(n)',
+    whenToUse: 'You need O(1) range sums on a static array or must count subarrays with exact sum/XOR/remainder K.',
+    examples: ['Subarray Sum Equals K', 'Contiguous Array', 'Range Sum Query 2D', 'Car Pooling'],
+  },
+  {
+    id: 'trie',
+    symptom: 'Autocomplete, prefix matching, dictionary word search, or max XOR of two numbers',
+    pattern: 'Trie (Prefix Tree)',
+    topic: 'Trie',
+    time: 'O(L)',
+    space: 'O(Σ · N · L)',
+    whenToUse: 'Multiple strings share prefixes and you need O(L) prefix lookups independent of dictionary size N.',
+    examples: ['Implement Trie', 'Word Search II', 'Design Add and Search Words', 'Maximum XOR of Two Numbers'],
+  },
 ]
 
 export const DS_COMPLEXITY_TABLE = [
@@ -222,8 +242,10 @@ export const DS_COMPLEXITY_TABLE = [
   { name: 'Hash Table (HashMap / Set)', topic: 'Hash Table', access: '—', search: 'O(1) avg / O(n) worst', insert: 'O(1) avg', deleteOp: 'O(1) avg', space: 'O(n)', notes: 'Unordered key-value store; requires a uniform hash function and load factor < 0.75.' },
   { name: 'Binary Search Tree (BST)', topic: 'Binary Search Tree', access: 'O(h)', search: 'O(log n) avg / O(n) skew', insert: 'O(log n) avg', deleteOp: 'O(log n) avg', space: 'O(n)', notes: 'Inorder traversal yields sorted keys; degrades to O(n) linked list if unbalanced.' },
   { name: 'Balanced BST (AVL / Red-Black)', topic: 'AVL Tree', access: 'O(log n)', search: 'O(log n)', insert: 'O(log n)', deleteOp: 'O(log n)', space: 'O(n)', notes: 'Guarantees height O(log n); backs C++ std::map/set and Java TreeMap/TreeSet.' },
+  { name: 'Skip List', topic: 'Skip List', access: 'O(log n) avg', search: 'O(log n) avg', insert: 'O(log n) avg', deleteOp: 'O(log n) avg', space: 'O(n)', notes: 'Layered probabilistic linked list; simpler concurrent locking than Red-Black trees (used in Redis ZSET).' },
   { name: 'Binary Heap (Priority Queue)', topic: 'Heap', access: 'O(1) min/max', search: 'O(n)', insert: 'O(log n)', deleteOp: 'O(log n)', space: 'O(n)', notes: 'Array-backed complete tree; building a heap bottom-up from n items takes O(n) time.' },
   { name: 'Trie (Prefix Tree)', topic: 'Trie', access: 'O(L)', search: 'O(L)', insert: 'O(L)', deleteOp: 'O(L)', space: 'O(Σ · N · L)', notes: 'L = string length; unmatched for prefix autocomplete and dictionary word search.' },
+  { name: 'Bloom Filter', topic: 'Bloom Filter', access: '—', search: 'O(k)', insert: 'O(k)', deleteOp: '—', space: 'O(m bits)', notes: 'Probabilistic set membership: zero false negatives, tunable false-positive rate (used in LSM-trees & CDNs).' },
   { name: 'Disjoint Set (Union-Find)', topic: 'Union-Find', access: 'O(α(n))', search: 'O(α(n))', insert: 'O(α(n))', deleteOp: '—', space: 'O(n)', notes: 'Near-constant O(α(n)) find & union with path compression + union by rank.' },
   { name: 'Segment / Fenwick Tree', topic: 'Segment Tree', access: 'O(log n)', search: 'O(log n) range', insert: 'O(log n) update', deleteOp: '—', space: 'O(n)', notes: 'Answers range sum/min/max queries and point/lazy range updates in O(log n).' },
 ]
@@ -236,7 +258,9 @@ export const ALGO_COMPLEXITY_TABLE = [
   { name: 'Breadth-First Search (BFS)', topic: 'BFS', best: 'O(V + E)', average: 'O(V + E)', worst: 'O(V + E)', space: 'O(V)', stable: '—', notes: 'Finds shortest path in unweighted graphs level by level using a FIFO queue.' },
   { name: 'Depth-First Search (DFS)', topic: 'DFS', best: 'O(V + E)', average: 'O(V + E)', worst: 'O(V + E)', space: 'O(V)', stable: '—', notes: 'Backbone of cycle detection, topological sort, bridges, and strongly connected components.' },
   { name: "Dijkstra's Algorithm", topic: "Dijkstra's Algorithm", best: 'O(E + V log V)', average: 'O((V + E) log V)', worst: 'O((V + E) log V)', space: 'O(V)', stable: '—', notes: 'Single-source shortest path for non-negative edge weights using a min-heap.' },
+  { name: 'A* Search', topic: 'Shortest Path Algorithms', best: 'O(E)', average: 'O(E log V)', worst: 'O(b^d)', space: 'O(V)', stable: '—', notes: 'Best-first search guided by f(n) = g(n) + h(n); optimal when heuristic h(n) is admissible.' },
   { name: 'Bellman-Ford', topic: 'Bellman-Ford', best: 'O(E)', average: 'O(V · E)', worst: 'O(V · E)', space: 'O(V)', stable: '—', notes: 'Handles negative edge weights and detects negative-weight cycles.' },
+  { name: 'Floyd-Warshall', topic: 'Floyd-Warshall', best: 'O(V³)', average: 'O(V³)', worst: 'O(V³)', space: 'O(V²)', stable: '—', notes: 'All-pairs shortest paths via 3-loop DP; ideal for dense graphs with V ≤ 400.' },
   { name: 'Topological Sort (Kahn / DFS)', topic: 'Topological Sort', best: 'O(V + E)', average: 'O(V + E)', worst: 'O(V + E)', space: 'O(V)', stable: '—', notes: 'Linear ordering of DAG vertices such that every directed edge u → v has u before v.' },
   { name: 'KMP String Matching', topic: 'KMP Algorithm', best: 'O(n + m)', average: 'O(n + m)', worst: 'O(n + m)', space: 'O(m)', stable: '—', notes: 'Uses the LPS (Longest Proper Prefix-Suffix) array to avoid re-scanning characters.' },
 ]

@@ -1460,6 +1460,83 @@ def min_meeting_rooms(intervals: list[list[int]]) -> int:
     code: `def is_power_of_two(n: int) -> bool:
     return n > 0 and (n & (n - 1)) == 0`,
   },
+  // ------------------------------------------------ system design & concurrency
+  'system-design-1': {
+    pattern: 'Consistent Hashing Ring & VNodes',
+    complexity: { time: 'O(log(N·R))', space: 'O(N·R)' },
+    companies: ['Amazon', 'Google', 'Meta', 'Uber', 'Cloudflare'],
+    topic: 'Consistent Hashing',
+    followUp: 'What happens if a hot celebrity key still overloads one shard even with vnodes? Add a local L1 cache or salt the hot key across K shards (`key#0..key#K-1`).',
+    code: `import bisect, hashlib
+
+def route(ring, nodes, key):
+    h = int(hashlib.md5(key.encode()).hexdigest(), 16)
+    return nodes[ring[bisect.bisect_left(ring, h) % len(ring)]]`,
+  },
+  'system-design-2': {
+    pattern: 'Token Bucket Rate Limiter',
+    complexity: { time: 'O(1)', space: 'O(1) per client' },
+    companies: ['Cloudflare', 'Uber', 'Amazon', 'Google', 'Atlassian'],
+    topic: 'Rate Limiting',
+    followUp: 'How would you synchronize rate-limit counters across 50 API gateway servers? Run an atomic Redis Lua script so refill + decrement happen in one round-trip with no race conditions.',
+    code: `def allow(bucket, now):
+    elapsed = max(0.0, now - bucket.last)
+    bucket.tokens = min(bucket.cap, bucket.tokens + elapsed * bucket.rate)
+    bucket.last = now
+    if bucket.tokens >= 1:
+        bucket.tokens -= 1
+        return True
+    return False`,
+  },
+  'system-design-3': {
+    pattern: 'O(1) Cache Eviction (LRU / LFU)',
+    complexity: { time: 'O(1)', space: 'O(capacity)' },
+    companies: ['Meta', 'Google', 'Amazon', 'Microsoft', 'Bloomberg'],
+    leetcode: { id: 146, title: 'LRU Cache', slug: 'lru-cache' },
+    topic: 'LRU Cache',
+    followUp: 'Why do production caches like Caffeine use W-TinyLFU instead of pure LRU? Pure LRU gets polluted by one-time sequential scans, whereas TinyLFU uses a Count-Min Sketch admission filter.',
+    code: `from collections import OrderedDict
+
+class LRUCache:
+    def __init__(self, cap: int):
+        self.cap, self.od = cap, OrderedDict()
+    def get(self, k: int) -> int:
+        if k not in self.od: return -1
+        self.od.move_to_end(k)
+        return self.od[k]
+    def put(self, k: int, v: int) -> None:
+        self.od[k] = v
+        self.od.move_to_end(k)
+        if len(self.od) > self.cap: self.od.popitem(last=False)`,
+  },
+  'system-design-4': {
+    pattern: 'Storage Engine Trade-offs (B+ Tree vs LSM)',
+    complexity: { time: 'O(log_B N)', space: 'O(N)' },
+    companies: ['Google', 'Amazon', 'Meta', 'Databricks', 'Snowflake'],
+    topic: 'B+ Tree',
+    followUp: 'How do LSM-Trees handle deletes if SSTables are immutable? They write a special "tombstone" marker that hides older values during reads and reclaims space during background compaction.',
+    code: `// B+ Tree (PostgreSQL / InnoDB): fast point & range reads, in-place 8KB/16KB pages
+// LSM-Tree (RocksDB / Cassandra): WAL -> MemTable (SkipList) -> Immutable SSTables + Bloom Filters`,
+  },
+  'system-design-5': {
+    pattern: 'Idempotent API & ACID Transactions',
+    complexity: { time: 'O(1) indexed lookup', space: 'O(keys)' },
+    companies: ['Razorpay', 'PayPal', 'Amazon', 'Uber', 'Atlassian'],
+    topic: 'Hash Table',
+    followUp: 'What if two identical requests with the same Idempotency-Key arrive at the exact same millisecond? Use a UNIQUE DB constraint or Redis `SET key val NX EX` lock so the second request waits or receives 409 Conflict.',
+    code: `-- Atomic idempotency guard inside a single PostgreSQL transaction:
+INSERT INTO idempotency_keys (key, status) VALUES ($1, 'IN_PROGRESS')
+ON CONFLICT (key) DO NOTHING;`,
+  },
+  'system-design-6': {
+    pattern: 'Deadlock Prevention via Lock Ordering',
+    complexity: { time: 'O(1)', space: 'O(1)' },
+    companies: ['Google', 'Meta', 'Microsoft', 'Amazon', 'Apple'],
+    topic: 'Graphs',
+    followUp: 'How do databases like PostgreSQL detect deadlocks when lock ordering is not enforced by application code? They run a cycle-detection DFS on the Wait-For Graph and abort one victim transaction.',
+    code: `-- Always lock rows in deterministic ascending ID order to prevent circular wait:
+SELECT * FROM accounts WHERE id IN ($1, $2) ORDER BY id ASC FOR UPDATE;`,
+  },
 }
 
 export const JOB_ROLES = [
@@ -1551,6 +1628,7 @@ const ROLE_QUESTIONS = {
     'recursion-1', 'recursion-2', 'recursion-3', 'recursion-4', 'recursion-5',
     'dp-1', 'dp-2', 'dp-3',
     'greedy-bits-1', 'greedy-bits-2', 'greedy-bits-3', 'greedy-bits-5', 'greedy-bits-6', 'greedy-bits-7',
+    'system-design-2', 'system-design-3', 'system-design-5',
   ],
   backend: [
     'complexity-1', 'complexity-3', 'complexity-6', 'complexity-7',
@@ -1565,6 +1643,7 @@ const ROLE_QUESTIONS = {
     'recursion-2',
     'dp-3', 'dp-5',
     'greedy-bits-2', 'greedy-bits-4',
+    'system-design-1', 'system-design-2', 'system-design-3', 'system-design-4', 'system-design-5', 'system-design-6',
   ],
   frontend: [
     'complexity-1', 'complexity-2', 'complexity-5',

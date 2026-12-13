@@ -1887,6 +1887,475 @@ def longest_consecutive(nums):
     questionCategory: 'hashing',
     related: ['Arrays', 'Strings', 'Prefix Sum', 'Sliding Window', 'Trie'],
   },
+  // --------------------------------------------------------- consistent hashing
+  {
+    id: 'consistent-hashing',
+    keys: ['consistent hashing', 'hash ring', 'virtual nodes', 'vnodes'],
+    title: 'Consistent Hashing',
+    summary: 'Maps both servers and keys onto a circular hash ring so adding or removing a server remaps only ~K/N keys instead of almost every key.',
+    analogy: 'Imagine seating guests around a circular clock face and assigning each guest to the first waiter clockwise from their seat: if one waiter leaves, only that waiter’s slice of the clock moves to the next waiter.',
+    keyIdea:
+      'Naive modulo sharding (`hash(key) % N`) breaks when `N` changes because almost every key moves to a new server, causing a cache stampede. Consistent hashing places both servers and keys on a 0..2³²−1 ring and routes each key clockwise to the first server via binary search. Adding virtual nodes (vnodes) per physical server smooths out hot spots.',
+    whenToUse: [
+      'Distributed caches (Redis Cluster, Memcached) where cache misses on resize are expensive',
+      'Database sharding and partitioned key-value stores (DynamoDB, Cassandra)',
+      'Sticky load balancing across dynamic auto-scaling backend fleets',
+    ],
+    steps:
+      'Hash each server (plus R virtual node replicas like "serverA#1") onto a sorted array of ring positions. To route a key, compute hash(key), binary-search (`bisect_left`) for the first ring position >= hash(key), and wrap around to index 0 if past the end.',
+    memory: 'Stores N × R sorted 32-bit or 64-bit hashes plus a map from hash position to server ID — O(N · R) memory, typically a few kilobytes even for hundreds of nodes.',
+    complexity: {
+      best: 'O(log(N · R))',
+      average: 'O(log(N · R))',
+      worst: 'O(log(N · R))',
+      space: 'O(N · R)',
+      explanation: 'Key lookup is a single binary search over N servers × R virtual nodes. Adding or removing a server updates R entries and remaps only ~1/N of all keys.',
+    },
+    visual: { type: 'graph' },
+    templates: {
+      Python: `
+import bisect
+import hashlib
+
+class ConsistentHashRing:
+    def __init__(self, replicas=100):
+        self.replicas = replicas
+        self.ring = []
+        self.nodes = {}
+
+    def _hash(self, key: str) -> int:
+        return int(hashlib.md5(key.encode()).hexdigest(), 16)
+
+    def add_node(self, node: str) -> None:
+        for i in range(self.replicas):
+            h = self._hash(f"{node}#{i}")
+            self.nodes[h] = node
+            bisect.insort(self.ring, h)
+
+    def get_node(self, key: str) -> str | None:
+        if not self.ring:
+            return None
+        h = self._hash(key)
+        idx = bisect.bisect_left(self.ring, h) % len(self.ring)
+        return self.nodes[self.ring[idx]]`,
+      JavaScript: `
+class ConsistentHashRing {
+  constructor(replicas = 50) {
+    this.replicas = replicas;
+    this.ring = [];
+    this.nodes = new Map();
+  }
+  hash(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  addNode(node) {
+    for (let i = 0; i < this.replicas; i++) {
+      const h = this.hash(\`\${node}#\${i}\`);
+      this.nodes.set(h, node);
+      this.ring.push(h);
+    }
+    this.ring.sort((a, b) => a - b);
+  }
+  getNode(key) {
+    if (!this.ring.length) return null;
+    const h = this.hash(key);
+    let lo = 0, hi = this.ring.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.ring[mid] < h) lo = mid + 1;
+      else hi = mid;
+    }
+    return this.nodes.get(this.ring[lo % this.ring.length]);
+  }
+}`,
+    },
+    mistakes: [
+      { mistake: 'Omitting virtual nodes (vnodes)', explanation: 'With only 1 point per server, random hash placement creates huge skew where one server can get 3× the traffic of another.' },
+      { mistake: 'Forgetting ring wrap-around', explanation: 'If hash(key) is greater than the largest server hash on the ring, it must wrap around to index 0 using `% len(ring)`.' },
+      { mistake: 'Using a non-deterministic hash across processes', explanation: 'Python’s built-in `hash()` is randomized per process (PYTHONHASHSEED) — always use a deterministic hash like MD5, SHA-256, or MurmurHash.' },
+    ],
+    problems: [
+      {
+        difficulty: 'Easy',
+        title: 'Route a Key Clockwise on a Hash Ring',
+        statement: 'Given a sorted list of server positions on a ring and a key hash h, return the first server position >= h (wrapping around to index 0 if h is larger than all servers).',
+        example: 'ring = [10, 40, 80], h = 85 -> 10',
+        hint: 'Use binary search (`bisect_left`) and modulo by the ring length.',
+        solution: `
+import bisect
+
+def route_key(ring, h):
+    idx = bisect.bisect_left(ring, h) % len(ring)
+    return ring[idx]`,
+        explanation: 'Binary search locates the clockwise successor in O(log N) and modulo wraps around the end of the ring.',
+        complexity: 'O(log N) time, O(1) space',
+      },
+      {
+        difficulty: 'Medium',
+        title: 'Design a Consistent Hash Ring with Virtual Nodes',
+        statement: 'Implement addNode(node), removeNode(node), and getNode(key) supporting configurable virtual replicas per physical node.',
+        example: 'addNode("cache-1"), addNode("cache-2") -> getNode("user:42") routes deterministically',
+        hint: 'Maintain a sorted array of integer hashes and use binary search with modulo wrap-around.',
+        solution: `
+import bisect, hashlib
+
+class HashRing:
+    def __init__(self, vnodes=64):
+        self.vnodes = vnodes
+        self.ring = []
+        self.map = {}
+
+    def _h(self, s):
+        return int(hashlib.sha256(s.encode()).hexdigest()[:8], 16)
+
+    def add_node(self, node):
+        for i in range(self.vnodes):
+            pos = self._h(f"{node}:{i}")
+            self.map[pos] = node
+            bisect.insort(self.ring, pos)
+
+    def get_node(self, key):
+        pos = self._h(key)
+        idx = bisect.bisect_left(self.ring, pos) % len(self.ring)
+        return self.map[self.ring[idx]]`,
+        explanation: 'Binary search finds the first clockwise virtual node in O(log(N·R)) time.',
+        complexity: 'O(log(N·R)) lookup, O(N·R) space',
+      },
+      {
+        difficulty: 'Hard',
+        title: 'Consistent Hashing with Bounded Loads & Replication Factor K',
+        statement: 'Return K distinct physical servers for a key (for replication) while skipping duplicate virtual nodes belonging to the same physical server.',
+        example: 'getReplicas("order:1", K=3) -> ["node-a", "node-c", "node-b"]',
+        hint: 'Walk clockwise from the initial binary-search index and collect unique physical server IDs into a set until size K.',
+        solution: `
+import bisect
+
+def get_replicas(ring, node_map, h, k):
+    if not ring:
+        return []
+    idx = bisect.bisect_left(ring, h) % len(ring)
+    seen, res = set(), []
+    for step in range(len(ring)):
+        node = node_map[ring[(idx + step) % len(ring)]]
+        if node not in seen:
+            seen.add(node)
+            res.append(node)
+            if len(res) == k:
+                break
+    return res`,
+        explanation: 'Skipping duplicate physical nodes ensures all K replicas land on distinct failure domains.',
+        complexity: 'O(log(N·R) + K) average time, O(K) space',
+      },
+    ],
+    questionCategory: 'system-design',
+    related: ['Hash Table', 'Binary Search', 'LRU Cache', 'Rate Limiting', 'Bloom Filter'],
+  },
+  // ------------------------------------------------------------- rate limiting
+  {
+    id: 'rate-limiting',
+    keys: ['rate limiting', 'rate limiter', 'token bucket', 'leaky bucket', 'sliding window log'],
+    title: 'Rate Limiting Algorithms',
+    summary: 'Controls request throughput per user or API key using Token Bucket, Leaky Bucket, or Sliding Window algorithms to protect services from overload and abuse.',
+    analogy: 'A Token Bucket is like an arcade machine where tokens drop into your cup at a steady rate up to a maximum capacity — you can spend a burst of saved tokens quickly, then must wait for new ones.',
+    keyIdea:
+      'Rate limiters balance burst tolerance against memory cost. Token Bucket uses O(1) memory per key and allows controlled bursts; Fixed Window Counter is simplest but suffers from 2× edge spikes at window boundaries; Sliding Window Log is exact at O(limit) memory; Sliding Window Counter blends O(1) memory with smooth accuracy.',
+    whenToUse: [
+      'Protecting public REST/GraphQL APIs from brute-force login or scraping attacks',
+      'Enforcing per-tier SaaS quotas (e.g. 100 req/min free, 5,000 req/min enterprise)',
+      'Preventing cascading downstream database overload during traffic spikes',
+    ],
+    steps:
+      'For Token Bucket, store `(tokens, last_refill_time)` per client. On each request, compute `elapsed = now - last_refill_time`, refill `tokens = min(capacity, tokens + elapsed * refill_rate)`, and allow the request if `tokens >= 1` (subtracting 1). In distributed systems, execute this atomically inside a Redis Lua script.',
+    memory: 'Token Bucket stores only two numbers per active client (O(1) per key). Sliding Window Log stores up to W timestamps per client (O(W) per key).',
+    complexity: {
+      best: 'O(1)',
+      average: 'O(1)',
+      worst: 'O(1)',
+      space: 'O(1) per client',
+      explanation: 'Token Bucket performs lazy refill on arrival with zero background timers, running in O(1) time and O(1) space per client key.',
+    },
+    visual: { type: 'queue' },
+    templates: {
+      Python: `
+import time
+
+class TokenBucket:
+    def __init__(self, capacity: int, refill_per_sec: float):
+        self.capacity = capacity
+        self.refill_per_sec = refill_per_sec
+        self.tokens = float(capacity)
+        self.last = time.monotonic()
+
+    def allow(self) -> bool:
+        now = time.monotonic()
+        elapsed = now - self.last
+        self.tokens = min(self.capacity, self.tokens + elapsed * self.refill_per_sec)
+        self.last = now
+        if self.tokens >= 1.0:
+            self.tokens -= 1.0
+            return True
+        return False`,
+      JavaScript: `
+class TokenBucket {
+  constructor(capacity, refillPerSec) {
+    this.capacity = capacity;
+    this.refillPerSec = refillPerSec;
+    this.tokens = capacity;
+    this.last = Date.now();
+  }
+  allow() {
+    const now = Date.now();
+    const elapsedSec = (now - this.last) / 1000;
+    this.tokens = Math.min(this.capacity, this.tokens + elapsedSec * this.refillPerSec);
+    this.last = now;
+    if (this.tokens >= 1) {
+      this.tokens -= 1;
+      return true;
+    }
+    return false;
+  }
+}`,
+    },
+    mistakes: [
+      { mistake: 'Read-then-write race condition in distributed Redis', explanation: 'Two servers reading `tokens = 1` simultaneously will both allow the request. Always wrap read-refill-decrement in an atomic Redis Lua script or SQL transaction.' },
+      { mistake: 'Using wall-clock time instead of monotonic time', explanation: 'NTP clock adjustments can make `Date.now()` jump backwards and produce negative elapsed intervals; clamp elapsed >= 0 or use `time.monotonic()`.' },
+      { mistake: 'Ignoring Fixed Window boundary bursts', explanation: 'A 100 req/min fixed window allows 100 requests at 00:59 and 100 more at 01:00 — 200 requests in 2 seconds.' },
+    ],
+    problems: [
+      {
+        difficulty: 'Easy',
+        title: 'Logger Rate Limiter (LC #359)',
+        statement: 'Design a logger system where each unique message should only be printed at most once every 10 seconds.',
+        example: 'shouldPrint(1, "foo") -> True; shouldPrint(5, "foo") -> False; shouldPrint(11, "foo") -> True',
+        hint: 'Store the next allowed timestamp for each message in a hash map.',
+        solution: `
+class Logger:
+    def __init__(self):
+        self.next_ok = {}
+
+    def shouldPrintMessage(self, timestamp: int, message: str) -> bool:
+        if timestamp < self.next_ok.get(message, 0):
+            return False
+        self.next_ok[message] = timestamp + 10
+        return True`,
+        explanation: 'Checking and updating a per-message cooldown map runs in O(1) time.',
+        complexity: 'O(1) time, O(M) space',
+      },
+      {
+        difficulty: 'Medium',
+        title: 'Design Hit Counter (LC #362)',
+        statement: 'Design a hit counter that counts the number of hits received in the past 300 seconds using hit(timestamp) and getHits(timestamp).',
+        example: 'hit(1), hit(2), hit(3), getHits(4) -> 3; getHits(301) -> 2',
+        hint: 'Use a FIFO queue of timestamps or a fixed 300-slot circular array.',
+        solution: `
+from collections import deque
+
+class HitCounter:
+    def __init__(self):
+        self.q = deque()
+
+    def hit(self, timestamp: int) -> None:
+        self.q.append(timestamp)
+
+    def getHits(self, timestamp: int) -> int:
+        while self.q and timestamp - self.q[0] >= 300:
+            self.q.popleft()
+        return len(self.q)`,
+        explanation: 'Evicting timestamps older than 300 seconds keeps each hit pushed and popped at most once.',
+        complexity: 'O(1) amortized time, O(W) space',
+      },
+      {
+        difficulty: 'Hard',
+        title: 'Sliding Window Counter Rate Limiter (O(1) Memory)',
+        statement: 'Approximate the exact sliding-window request count across the last W seconds using only two fixed-window buckets (previous and current).',
+        example: 'prev=60, curr=20, elapsed_ratio=0.7 -> weighted = 60*0.3 + 20 = 38',
+        hint: 'Weight the previous window count by the overlap percentage `(1 - elapsed / W)` and add the current window count.',
+        solution: `
+class SlidingWindowCounter:
+    def __init__(self, limit: int, window_sec: float):
+        self.limit = limit
+        self.window = window_sec
+        self.curr_start = 0.0
+        self.curr_count = 0
+        self.prev_count = 0
+
+    def allow(self, now: float) -> bool:
+        if now - self.curr_start >= 2 * self.window:
+            self.prev_count, self.curr_count = 0, 0
+            self.curr_start = now
+        elif now - self.curr_start >= self.window:
+            self.prev_count, self.curr_count = self.curr_count, 0
+            self.curr_start += self.window
+        weight = 1.0 - (now - self.curr_start) / self.window
+        if self.prev_count * weight + self.curr_count + 1 > self.limit:
+            return False
+        self.curr_count += 1
+        return True`,
+        explanation: 'Uses O(1) memory per key while smoothing out fixed-window boundary bursts.',
+        complexity: 'O(1) time, O(1) space per key',
+      },
+    ],
+    questionCategory: 'system-design',
+    related: ['Sliding Window', 'Queue', 'Deque', 'Hash Table', 'Consistent Hashing'],
+  },
+  // ----------------------------------------------------------------- skip list
+  {
+    id: 'skip-list',
+    keys: ['skip list', 'skiplist'],
+    title: 'Skip List',
+    summary: 'A layered, probabilistic linked list with express lanes that achieves O(log n) expected search, insert, and delete without complex tree rotations.',
+    analogy: 'Think of a subway system with local and express trains: you ride the top express line to skip dozens of stops at once, then drop down to the local line for the last few stops.',
+    keyIdea:
+      'Searching a plain sorted linked list takes O(n). A Skip List adds stacked express layers where each node is promoted to the next level with probability p = 1/2. Starting at the top-left sentinel, you move right while the next key is smaller and drop down otherwise — halving the remaining distance at each level for O(log n) expected time.',
+    whenToUse: [
+      'Ordered in-memory key-value indexes and leaderboards (Redis Sorted Sets / ZSET)',
+      'Concurrent ordered maps where lock-free / fine-grained locking is far simpler than Red-Black tree rotations (Java ConcurrentSkipListMap)',
+      'In-memory memtables in LSM-tree storage engines (LevelDB, RocksDB)',
+    ],
+    steps:
+      'Start at the highest level of the header sentinel. Move forward while `curr.next[lvl].val < target`; record `curr` in an `update` array and drop down one level. At level 0, insert the new node with a randomly flipped tower height and splice pointers from `update`.',
+    memory: 'Each node has an average of 1 / (1 − p) = 2 forward pointers (for p = 0.5), giving O(n) expected space.',
+    complexity: {
+      best: 'O(1)',
+      average: 'O(log n)',
+      worst: 'O(n)',
+      space: 'O(n)',
+      explanation: 'With promotion probability p = 0.5, expected height is O(log n), yielding O(log n) expected search, insert, and range scan.',
+    },
+    visual: { type: 'linked-list', values: [3, 7, 12, 19, 26] },
+    templates: {
+      Python: `
+import random
+
+class SkipNode:
+    def __init__(self, val, level):
+        self.val = val
+        self.forward = [None] * (level + 1)
+
+class SkipList:
+    MAX_LVL = 16
+    def __init__(self):
+        self.head = SkipNode(-1, self.MAX_LVL)
+        self.level = 0
+
+    def search(self, target: int) -> bool:
+        curr = self.head
+        for lvl in range(self.level, -1, -1):
+            while curr.forward[lvl] and curr.forward[lvl].val < target:
+                curr = curr.forward[lvl]
+        curr = curr.forward[0]
+        return curr is not None and curr.val == target
+
+    def add(self, num: int) -> None:
+        update = [None] * (self.MAX_LVL + 1)
+        curr = self.head
+        for lvl in range(self.level, -1, -1):
+            while curr.forward[lvl] and curr.forward[lvl].val < num:
+                curr = curr.forward[lvl]
+            update[lvl] = curr
+        lvl = 0
+        while random.random() < 0.5 and lvl < self.MAX_LVL:
+            lvl += 1
+        if lvl > self.level:
+            for i in range(self.level + 1, lvl + 1):
+                update[i] = self.head
+            self.level = lvl
+        node = SkipNode(num, lvl)
+        for i in range(lvl + 1):
+            node.forward[i] = update[i].forward[i]
+            update[i].forward[i] = node`,
+      JavaScript: `
+class SkipNode {
+  constructor(val, level) {
+    this.val = val;
+    this.forward = new Array(level + 1).fill(null);
+  }
+}
+
+class SkipList {
+  constructor(maxLevel = 16) {
+    this.maxLevel = maxLevel;
+    this.head = new SkipNode(-Infinity, maxLevel);
+    this.level = 0;
+  }
+  search(target) {
+    let curr = this.head;
+    for (let lvl = this.level; lvl >= 0; lvl--) {
+      while (curr.forward[lvl] && curr.forward[lvl].val < target) {
+        curr = curr.forward[lvl];
+      }
+    }
+    curr = curr.forward[0];
+    return curr !== null && curr.val === target;
+  }
+}`,
+    },
+    mistakes: [
+      { mistake: 'Not capping maximum height', explanation: 'Always cap levels (e.g. 16 or 32) so a rare streak of coin flips cannot allocate a giant pointer array.' },
+      { mistake: 'Forgetting to shrink current level after deletion', explanation: 'When the highest-level node is removed, decrement `self.level` while `head.forward[self.level]` is empty to avoid wasted top-level scans.' },
+      { mistake: 'Using Skip Lists when strict worst-case latency is required', explanation: 'Hard real-time systems prefer AVL or Red-Black trees because Skip Lists offer probabilistic O(log n) rather than deterministic worst-case bounds.' },
+    ],
+    problems: [
+      {
+        difficulty: 'Easy',
+        title: 'Search a Sorted Express-Lane Linked List',
+        statement: 'Given a two-level sorted linked list (express lane + base lane), return True if target exists in the list.',
+        example: 'express: 1 -> 10 -> 20, target = 15 -> drop at 10, scan base lane',
+        hint: 'Advance on the express lane while next.val <= target, then drop down to level 0.',
+        solution: `
+def search_two_level(head, target):
+    curr = head
+    while curr.forward[1] and curr.forward[1].val < target:
+        curr = curr.forward[1]
+    while curr.forward[0] and curr.forward[0].val < target:
+        curr = curr.forward[0]
+    node = curr.forward[0]
+    return node is not None and node.val == target`,
+        explanation: 'Two lanes reduce search from O(n) to O(√n); stacking log(n) lanes gives O(log n).',
+        complexity: 'O(√n) for 2 lanes, O(log n) for log n lanes',
+      },
+      {
+        difficulty: 'Medium',
+        title: 'Range Query [low, high] on a Skip List',
+        statement: 'Return all elements in sorted order within the inclusive range [low, high] from a Skip List.',
+        example: 'rangeQuery(5, 18) -> [7, 12]',
+        hint: 'Use the express lanes to locate the first node >= low in O(log n), then walk level-0 forward pointers until val > high.',
+        solution: `
+def range_query(skiplist, low, high):
+    curr = skiplist.head
+    for lvl in range(skiplist.level, -1, -1):
+        while curr.forward[lvl] and curr.forward[lvl].val < low:
+            curr = curr.forward[lvl]
+    curr = curr.forward[0]
+    out = []
+    while curr and curr.val <= high:
+        out.append(curr.val)
+        curr = curr.forward[0]
+    return out`,
+        explanation: 'Finds the starting bound in O(log n) and scans k matching elements linearly along level 0.',
+        complexity: 'O(log n + k) expected time, O(k) output space',
+      },
+      {
+        difficulty: 'Hard',
+        title: 'Design Skiplist (LC #1206)',
+        statement: 'Design a Skiplist without using any built-in ordered libraries, supporting search(target), add(num), and erase(num) in O(log n) average time.',
+        example: 'add(1), add(2), add(3), search(0) -> False, search(1) -> True, erase(1) -> True',
+        hint: 'Track the predecessor at every level in an `update` array as you descend from the top express lane.',
+        solution: `
+# Walk down recording update[lvl] at each level; if update[0].forward[0].val == num,
+# unlink that node at every level where update[lvl].forward[lvl] points to it.`,
+        explanation: 'Unlinking from bottom to top using the predecessor array removes a single occurrence in O(log n) expected time.',
+        complexity: 'O(log n) expected time, O(n) space',
+      },
+    ],
+    questionCategory: 'linked-lists',
+    related: ['Linked List', 'Binary Search Tree', 'AVL Tree', 'Red-Black Tree', 'B+ Tree'],
+  },
   ...ENCYCLOPEDIA_GUIDES,
 ]
 

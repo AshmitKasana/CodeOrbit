@@ -22,6 +22,7 @@ export const QUESTION_CATEGORIES = [
   { id: 'recursion', label: 'Recursion & Backtracking' },
   { id: 'dp', label: 'Dynamic Programming' },
   { id: 'greedy-bits', label: 'Greedy & Bit Manipulation' },
+  { id: 'system-design', label: 'System Design & Concurrency' },
 ]
 
 const counters = {}
@@ -476,6 +477,38 @@ export const QUESTIONS = [
     'n > 0 and (n & (n − 1)) == 0; the number of differing bits is popcount(a ^ b).',
     'A power of two has exactly one set bit, so clearing it leaves zero. XOR marks the differing bits, and counting them gives the Hamming distance.',
     'Do not forget n > 0 — zero passes the AND test.'),
+
+  // ------------------------------------------------ system design & concurrency
+  q('system-design', 'Medium',
+    'How does Consistent Hashing minimize key remapping when servers are added or removed?',
+    'It hashes both servers and keys onto a circular ring and assigns each key clockwise, so resizing only moves ~K/N keys instead of almost all keys.',
+    'With modulo hashing (hash(k) % N), changing N remaps nearly 100% of keys and triggers a cache stampede. Consistent hashing routes keys via binary search on a ring, and adding virtual nodes (vnodes) per physical server eliminates hot spots.',
+    'Always mention virtual nodes (vnodes) for uniform load distribution.'),
+  q('system-design', 'Medium',
+    'Compare Token Bucket vs. Sliding Window rate limiting.',
+    'Token Bucket uses O(1) memory per key and allows controlled bursts; Sliding Window Log is exact but costs O(limit) memory per key.',
+    'Token Bucket refills tokens lazily on each request up to a burst capacity. Fixed Window counters are O(1) but suffer from 2× spikes at window boundaries; Sliding Window Counter blends O(1) memory with weighted boundary smoothing. In distributed clusters, execute updates atomically in a Redis Lua script.',
+    'Mention atomic Redis Lua scripts to avoid read-then-write race conditions.'),
+  q('system-design', 'Medium',
+    'Explain LRU vs. LFU cache eviction and how both achieve O(1) operations.',
+    'LRU evicts the least recently used item (HashMap + Doubly Linked List); LFU evicts the least frequently used item (key map + frequency-bucket doubly linked lists).',
+    'LRU uses a hash map pointing directly to doubly linked list nodes so moving to head and evicting tail are both O(1). LFU tracks minFreq and maps each frequency count to its own doubly linked list for O(1) frequency bumps and tie-breaking by recency.',
+    'Explain why a plain heap makes LFU O(log n) while frequency buckets keep it O(1).'),
+  q('system-design', 'Hard',
+    'B+ Trees vs. LSM-Trees: when do databases choose each storage engine?',
+    'B+ Trees optimize read-heavy OLTP workloads with in-place page updates; LSM-Trees optimize write-heavy workloads by appending sequentially to a memtable + WAL.',
+    'PostgreSQL and MySQL InnoDB use B+ Trees where leaf nodes are linked for fast range scans and predictable O(log_B N) reads. RocksDB, Cassandra, and ScyllaDB use LSM-Trees (Log-Structured Merge Trees) with Bloom filters to convert random writes into sequential disk I/O, trading occasional background compaction overhead.',
+    'Mention Bloom filters — they prevent LSM-Trees from reading unnecessary SSTables on disk.'),
+  q('system-design', 'Medium',
+    'How do Idempotency Keys prevent double-charging in payment APIs?',
+    'The client sends a unique key per logical payment; the server stores the key and response atomically so retries return the original result without re-executing the charge.',
+    'Network timeouts leave clients unsure whether a POST /charge succeeded. By enforcing a UNIQUE constraint on (user_id, idempotency_key) inside the same database transaction as the ledger debit, duplicate retries safely return the stored response instead of charging twice.',
+    'Emphasize storing the key in the same ACID transaction as the state change.'),
+  q('system-design', 'Hard',
+    'What causes a deadlock in concurrent systems, and how do you prevent it?',
+    'Deadlock occurs when four Coffman conditions hold simultaneously (mutual exclusion, hold-and-wait, no preemption, circular wait); enforcing a global lock ordering breaks circular wait.',
+    'For example, transferring money between Account A and Account B concurrently can deadlock if Thread 1 locks A→B while Thread 2 locks B→A. Always acquiring row locks in canonical ascending ID order (`min(A, B)` then `max(A, B)`) mathematically eliminates circular wait.',
+    'Give the A→B / B→A bank transfer example and lock-ordering fix.'),
 ]
 
 export const QUESTION_COUNT = QUESTIONS.length
