@@ -8,168 +8,205 @@ import {
   Check,
   CheckCircle2,
   Circle,
+  Clock,
   Download,
   ExternalLink,
   GraduationCap,
+  Printer,
   RotateCcw,
+  Search,
   ShieldCheck,
   Sparkles,
+  Target,
+  UserCheck,
   X,
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import {
   awardCertificate,
   CERTIFICATION_COURSES,
+  ensureEnrolled,
   getCertProgress,
   getEarnedCertificates,
+  getEnrolledCourses,
   moduleSlug,
   toggleCertModule,
+  toggleEnrollCourse,
+  updateCertificateRecipientName,
 } from '../data/certifications'
 import { computeStats, currentRankForLevel, getActivity, recordActivity } from '../lib/progress'
 import { getRoadmapProgress } from '../utils/helpers'
 import OrbitMark from '../components/OrbitMark'
 import Reveal, { revealItem } from '../components/Reveal'
 
+const TIER_FILTERS = ['All', 'Beginner', 'Intermediate', 'Advanced', 'Enrolled']
+
 function downloadCertificatePng(cert) {
   const canvas = document.createElement('canvas')
-  canvas.width = 1400
-  canvas.height = 900
+  canvas.width = 1600
+  canvas.height = 1040
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
   // 1. Code Orbit obsidian surface (#0a0a0b)
   ctx.fillStyle = '#0a0a0b'
-  ctx.fillRect(0, 0, 1400, 900)
+  ctx.fillRect(0, 0, 1600, 1040)
 
-  // 2. Subtle dot-grid texture matching the website hero
+  // 2. Dot-grid texture matching Code Orbit
   ctx.fillStyle = 'rgba(255, 255, 255, 0.05)'
-  for (let x = 32; x < 1400; x += 28) {
-    for (let y = 32; y < 900; y += 28) {
+  for (let x = 32; x < 1600; x += 28) {
+    for (let y = 32; y < 1040; y += 28) {
       ctx.beginPath()
       ctx.arc(x, y, 1, 0, Math.PI * 2)
       ctx.fill()
     }
   }
 
-  // 3. Signal-blue (#5b7fff) top ambient glow
-  const grad = ctx.createRadialGradient(700, 120, 30, 700, 260, 620)
-  grad.addColorStop(0, 'rgba(91, 127, 255, 0.22)')
-  grad.addColorStop(0.5, 'rgba(91, 127, 255, 0.06)')
+  // 3. Signal-blue (#5b7fff) top ambient aura
+  const grad = ctx.createRadialGradient(800, 140, 30, 800, 300, 720)
+  grad.addColorStop(0, 'rgba(91, 127, 255, 0.24)')
+  grad.addColorStop(0.5, 'rgba(91, 127, 255, 0.07)')
   grad.addColorStop(1, 'rgba(10, 10, 11, 0)')
   ctx.fillStyle = grad
-  ctx.fillRect(0, 0, 1400, 900)
+  ctx.fillRect(0, 0, 1600, 1040)
 
-  // 4. Concentric orbital rings behind the top emblem (signature Home hero motif)
+  // 4. Concentric orbital rings behind the top emblem
   ctx.save()
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'
-  ctx.lineWidth = 1.25
+  ctx.lineWidth = 1.4
   ctx.beginPath()
-  ctx.arc(700, 185, 210, 0, Math.PI * 2)
+  ctx.arc(800, 200, 240, 0, Math.PI * 2)
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(91, 127, 255, 0.16)'
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.18)'
   ctx.beginPath()
-  ctx.arc(700, 185, 130, 0, Math.PI * 2)
+  ctx.arc(800, 200, 150, 0, Math.PI * 2)
   ctx.stroke()
   // Orbiting satellite dots
   ctx.fillStyle = '#5b7fff'
   ctx.beginPath()
-  ctx.arc(700 + 130 * Math.cos(-0.6), 185 + 130 * Math.sin(-0.6), 4.5, 0, Math.PI * 2)
+  ctx.arc(800 + 150 * Math.cos(-0.6), 200 + 150 * Math.sin(-0.6), 5, 0, Math.PI * 2)
   ctx.fill()
   ctx.fillStyle = 'rgba(255,255,255,0.55)'
   ctx.beginPath()
-  ctx.arc(700 + 210 * Math.cos(2.5), 185 + 210 * Math.sin(2.5), 3.5, 0, Math.PI * 2)
+  ctx.arc(800 + 240 * Math.cos(2.5), 200 + 240 * Math.sin(2.5), 4, 0, Math.PI * 2)
   ctx.fill()
   ctx.restore()
 
-  // 5. Liquid Glass framed card (#141416 + #26262a + signal border)
-  ctx.fillStyle = 'rgba(20, 20, 22, 0.82)'
+  // 5. Liquid Glass framed card (#141416 + #26262a + signal inner frame)
+  ctx.fillStyle = 'rgba(20, 20, 22, 0.86)'
   ctx.strokeStyle = '#26262a'
   ctx.lineWidth = 2
   ctx.beginPath()
-  ctx.roundRect(56, 56, 1288, 788, 28)
+  ctx.roundRect(56, 56, 1488, 928, 30)
   ctx.fill()
   ctx.stroke()
 
   ctx.strokeStyle = 'rgba(91, 127, 255, 0.38)'
-  ctx.lineWidth = 1.25
+  ctx.lineWidth = 1.4
   ctx.beginPath()
-  ctx.roundRect(74, 74, 1252, 752, 20)
+  ctx.roundRect(78, 78, 1444, 884, 22)
   ctx.stroke()
+
+  // Precision corner accent brackets
+  ctx.strokeStyle = '#5b7fff'
+  ctx.lineWidth = 2.5
+  const corners = [
+    [98, 130, 98, 98, 130, 98],
+    [1470, 98, 1502, 98, 1502, 130],
+    [98, 910, 98, 942, 130, 942],
+    [1470, 942, 1502, 942, 1502, 910],
+  ]
+  for (const [x1, y1, x2, y2, x3, y3] of corners) {
+    ctx.beginPath()
+    ctx.moveTo(x1, y1)
+    ctx.lineTo(x2, y2)
+    ctx.lineTo(x3, y3)
+    ctx.stroke()
+  }
 
   // 6. Code Orbit emblem mark at top center
   ctx.save()
-  ctx.translate(700, 152)
+  ctx.translate(800, 166)
   ctx.fillStyle = 'rgba(91, 127, 255, 0.14)'
-  ctx.strokeStyle = 'rgba(91, 127, 255, 0.45)'
-  ctx.lineWidth = 1.5
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.5)'
+  ctx.lineWidth = 1.6
   ctx.beginPath()
-  ctx.arc(0, 0, 32, 0, Math.PI * 2)
+  ctx.arc(0, 0, 36, 0, Math.PI * 2)
   ctx.fill()
   ctx.stroke()
   ctx.fillStyle = '#ffffff'
   ctx.beginPath()
-  ctx.arc(0, 0, 4.5, 0, Math.PI * 2)
+  ctx.arc(0, 0, 5, 0, Math.PI * 2)
   ctx.fill()
   ctx.rotate((-28 * Math.PI) / 180)
   ctx.strokeStyle = '#5b7fff'
-  ctx.lineWidth = 2.2
+  ctx.lineWidth = 2.4
   ctx.beginPath()
-  ctx.ellipse(0, 0, 19, 8, 0, 0, Math.PI * 2)
+  ctx.ellipse(0, 0, 22, 9, 0, 0, Math.PI * 2)
   ctx.stroke()
   ctx.restore()
 
   // 7. Brand & Eyebrow
   ctx.textAlign = 'center'
   ctx.fillStyle = '#5b7fff'
-  ctx.font = '600 16px Inter, system-ui, sans-serif'
-  ctx.fillText('CODE ORBIT  ·  CERTIFICATE OF COMPLETION', 700, 224)
+  ctx.font = '600 17px Inter, system-ui, sans-serif'
+  ctx.fillText('CODE ORBIT  ·  CERTIFICATE OF COMPLETION', 800, 244)
 
   ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 20px Inter, system-ui, sans-serif'
-  ctx.fillText('This certifies that', 700, 286)
+  ctx.font = '400 22px Inter, system-ui, sans-serif'
+  ctx.fillText('This certifies that', 800, 312)
 
   // 8. Recipient name
   ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 58px Inter, system-ui, sans-serif'
-  ctx.fillText(cert.recipientName || 'Code Orbit Learner', 700, 362)
+  ctx.font = '700 66px Inter, system-ui, sans-serif'
+  ctx.fillText(cert.recipientName || 'Code Orbit Learner', 800, 396)
 
   // Signal-blue accent divider
-  const lineGrad = ctx.createLinearGradient(520, 0, 880, 0)
+  const lineGrad = ctx.createLinearGradient(580, 0, 1020, 0)
   lineGrad.addColorStop(0, 'rgba(91, 127, 255, 0)')
-  lineGrad.addColorStop(0.5, 'rgba(91, 127, 255, 0.9)')
+  lineGrad.addColorStop(0.5, 'rgba(91, 127, 255, 0.95)')
   lineGrad.addColorStop(1, 'rgba(91, 127, 255, 0)')
   ctx.fillStyle = lineGrad
-  ctx.fillRect(520, 392, 360, 2.5)
+  ctx.fillRect(580, 428, 440, 2.5)
 
   ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 20px Inter, system-ui, sans-serif'
-  ctx.fillText('has completed the curriculum and passed the graded assessment for', 700, 448)
+  ctx.font = '400 21px Inter, system-ui, sans-serif'
+  ctx.fillText('has completed the curriculum and passed the graded assessment for', 800, 488)
 
   // 9. Course Title
   ctx.fillStyle = '#ffffff'
-  ctx.font = '700 34px Inter, system-ui, sans-serif'
-  ctx.fillText(cert.courseTitle, 700, 506)
+  ctx.font = '700 38px Inter, system-ui, sans-serif'
+  ctx.fillText(cert.courseTitle, 800, 550)
 
-  // 10. Score & Rank glass pill
-  const pillText = `SCORE: ${cert.score}%   ·   RANK: ${(cert.rank || 'Orbit Learner').toUpperCase()}`
+  // 10. Score & Rank pill
+  const pillText = `SCORE: ${cert.score}%   ·   RANK: ${(cert.rank || 'Orbit Learner').toUpperCase()}   ·   ${cert.estimatedHours || 6} HRS`
   ctx.font = '600 17px "JetBrains Mono", monospace'
-  const pillW = Math.max(430, ctx.measureText(pillText).width + 56)
-  ctx.fillStyle = 'rgba(91, 127, 255, 0.12)'
-  ctx.strokeStyle = 'rgba(91, 127, 255, 0.35)'
-  ctx.lineWidth = 1.25
+  const pillW = Math.max(520, ctx.measureText(pillText).width + 60)
+  ctx.fillStyle = 'rgba(91, 127, 255, 0.13)'
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.38)'
+  ctx.lineWidth = 1.3
   ctx.beginPath()
-  ctx.roundRect(700 - pillW / 2, 542, pillW, 44, 22)
+  ctx.roundRect(800 - pillW / 2, 586, pillW, 46, 23)
   ctx.fill()
   ctx.stroke()
-  ctx.fillStyle = '#9bb3ff'
-  ctx.fillText(pillText, 700, 570)
+  ctx.fillStyle = '#a5bbff'
+  ctx.fillText(pillText, 800, 615)
 
-  // 11. Footer divider & signature
+  // 11. Validated Skills Row
+  const skills = (cert.skills || []).slice(0, 6)
+  if (skills.length > 0) {
+    ctx.font = '500 15px Inter, system-ui, sans-serif'
+    const skillStr = `Validated Skills:  ${skills.join('  ·  ')}`
+    ctx.fillStyle = '#94a3b8'
+    ctx.fillText(skillStr, 800, 684)
+  }
+
+  // 12. Footer divider & issuer metadata
   ctx.strokeStyle = '#26262a'
-  ctx.lineWidth = 1.25
+  ctx.lineWidth = 1.5
   ctx.beginPath()
-  ctx.moveTo(130, 680)
-  ctx.lineTo(1270, 680)
+  ctx.moveTo(140, 760)
+  ctx.lineTo(1460, 760)
   ctx.stroke()
 
   const issuedDate = new Date(cert.issuedAt).toLocaleDateString('en-US', {
@@ -180,24 +217,84 @@ function downloadCertificatePng(cert) {
 
   ctx.textAlign = 'left'
   ctx.fillStyle = '#ffffff'
-  ctx.font = '600 24px Inter, system-ui, sans-serif'
-  ctx.fillText('Code Orbit', 130, 735)
+  ctx.font = '600 26px Inter, system-ui, sans-serif'
+  ctx.fillText('Code Orbit', 140, 822)
   ctx.fillStyle = '#5b7fff'
-  ctx.font = '600 13px Inter, system-ui, sans-serif'
-  ctx.fillText('●  VERIFIED CURRICULUM CREDENTIAL', 130, 764)
+  ctx.font = '600 14px Inter, system-ui, sans-serif'
+  ctx.fillText('●  VERIFIED CURRICULUM CREDENTIAL', 140, 854)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = '#f8fafc'
-  ctx.font = '600 19px "JetBrains Mono", monospace'
-  ctx.fillText(cert.credentialId, 1270, 735)
+  ctx.font = '600 21px "JetBrains Mono", monospace'
+  ctx.fillText(cert.credentialId, 1460, 822)
   ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 15px Inter, system-ui, sans-serif'
-  ctx.fillText(`Issued ${issuedDate} · codeorbit21.netlify.app`, 1270, 764)
+  ctx.font = '400 16px Inter, system-ui, sans-serif'
+  ctx.fillText(`Issued ${issuedDate} · codeorbit21.netlify.app`, 1460, 854)
 
   const link = document.createElement('a')
   link.download = `${cert.credentialId}.png`
   link.href = canvas.toDataURL('image/png')
   link.click()
+}
+
+function printCertificatePdf(cert) {
+  const issuedDate = new Date(cert.issuedAt).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+  const skillsHtml = (cert.skills || [])
+    .map((s) => `<span style="border:1px solid rgba(91,127,255,0.35);background:rgba(91,127,255,0.1);color:#a5bbff;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;">${s}</span>`)
+    .join('')
+
+  const win = window.open('', '_blank', 'width=1100,height=780')
+  if (!win) return
+  win.document.write(`<!doctype html>
+<html>
+<head>
+  <title>${cert.credentialId} — ${cert.courseTitle}</title>
+  <style>
+    @page { size: landscape; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; background: #0a0a0b; color: #f8fafc; font-family: Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 28px; }
+    .outer { width: 100%; max-width: 980px; border-radius: 24px; border: 1.5px solid #26262a; background: radial-gradient(ellipse at top, rgba(91,127,255,0.2), transparent 60%), #0a0a0b; padding: 24px; }
+    .inner { border-radius: 18px; border: 1px solid rgba(91,127,255,0.4); background: rgba(20,20,22,0.88); padding: 48px 56px; text-align: center; }
+    .eyebrow { color: #5b7fff; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+    .name { font-size: 46px; font-weight: 800; margin: 12px 0; color: #fff; }
+    .divider { height: 2px; width: 220px; margin: 14px auto; background: linear-gradient(90deg, transparent, #5b7fff, transparent); }
+    .course { font-size: 26px; font-weight: 700; margin: 10px 0 18px; color: #fff; }
+    .pill { display: inline-block; border: 1px solid rgba(91,127,255,0.38); background: rgba(91,127,255,0.12); color: #a5bbff; font-family: monospace; font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 999px; }
+    .skills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+    .footer { display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #26262a; margin-top: 40px; padding-top: 22px; text-align: left; }
+  </style>
+</head>
+<body>
+  <div class="outer">
+    <div class="inner">
+      <div class="eyebrow">Code Orbit · Certificate of Completion</div>
+      <p style="color:#94a3b8;font-size:14px;margin-top:24px;">This certifies that</p>
+      <div class="name">${cert.recipientName || 'Code Orbit Learner'}</div>
+      <div class="divider"></div>
+      <p style="color:#94a3b8;font-size:14px;">has completed the curriculum and passed the graded assessment for</p>
+      <div class="course">${cert.courseTitle}</div>
+      <div class="pill">SCORE: ${cert.score}% &nbsp;·&nbsp; RANK: ${(cert.rank || 'Orbit Learner').toUpperCase()} &nbsp;·&nbsp; ${cert.estimatedHours || 6} HRS</div>
+      <div class="skills">${skillsHtml}</div>
+      <div class="footer">
+        <div>
+          <div style="font-size:18px;font-weight:700;color:#fff;">Code Orbit</div>
+          <div style="font-size:11px;font-weight:600;color:#5b7fff;letter-spacing:0.08em;margin-top:4px;">● VERIFIED CURRICULUM CREDENTIAL</div>
+        </div>
+        <div style="text-align:right;font-family:monospace;">
+          <div style="font-size:14px;font-weight:700;color:#fff;">${cert.credentialId}</div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Issued ${issuedDate} · codeorbit21.netlify.app</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>window.onload = () => { setTimeout(() => window.print(), 250); }</script>
+</body>
+</html>`)
+  win.document.close()
 }
 
 function LinkedInMark({ size = 14 }) {
@@ -242,7 +339,10 @@ export default function Certifications() {
     user?.email?.split('@')[0] ||
     'Code Orbit Learner'
 
+  const [courseSearch, setCourseSearch] = useState('')
+  const [tierFilter, setTierFilter] = useState('All')
   const [selectedId, setSelectedId] = useState(verifiedCourse?.id || CERTIFICATION_COURSES[0].id)
+  const [enrolledIds, setEnrolledIds] = useState(() => getEnrolledCourses(user?.id))
   const [certProgress, setCertProgress] = useState(() => getCertProgress(user?.id))
   const [earnedCerts, setEarnedCerts] = useState(() => getEarnedCertificates(user?.id))
 
@@ -251,8 +351,9 @@ export default function Certifications() {
   const [answers, setAnswers] = useState({})
   const [examResult, setExamResult] = useState(null)
 
-  // Preview earned certificate modal
+  // Preview earned certificate modal + editable recipient name
   const [previewCert, setPreviewCert] = useState(null)
+  const [editingCertName, setEditingCertName] = useState('')
 
   const stats = useMemo(
     () => computeStats(getActivity(user?.id), getRoadmapProgress(user?.id)),
@@ -260,28 +361,75 @@ export default function Certifications() {
   )
   const rank = currentRankForLevel(stats.level).rank
 
-  const activeCourse = CERTIFICATION_COURSES.find((c) => c.id === selectedId) || CERTIFICATION_COURSES[0]
+  const filteredCourses = useMemo(() => {
+    const q = courseSearch.trim().toLowerCase()
+    return CERTIFICATION_COURSES.filter((course) => {
+      if (tierFilter === 'Enrolled' && !enrolledIds.includes(course.id) && !earnedCerts[course.id]) {
+        return false
+      }
+      if (tierFilter !== 'All' && tierFilter !== 'Enrolled' && course.tier !== tierFilter) {
+        return false
+      }
+      if (!q) return true
+      const haystack = [
+        course.title,
+        course.code,
+        course.category,
+        course.tier,
+        course.summary,
+        ...course.skills,
+        ...course.modules.map((m) => `${m.title} ${m.topic} ${m.focus}`),
+      ]
+        .join(' ')
+        .toLowerCase()
+      return haystack.includes(q)
+    })
+  }, [courseSearch, tierFilter, enrolledIds, earnedCerts])
+
+  const activeCourse =
+    filteredCourses.find((c) => c.id === selectedId) ||
+    CERTIFICATION_COURSES.find((c) => c.id === selectedId) ||
+    CERTIFICATION_COURSES[0]
+
+  const isEnrolled = enrolledIds.includes(activeCourse.id) || Boolean(earnedCerts[activeCourse.id])
   const completedModules = certProgress[activeCourse.id] || []
   const modulePct = Math.round((completedModules.length / activeCourse.modules.length) * 100)
   const earnedCount = Object.keys(earnedCerts).length
 
+  function handleToggleEnroll(courseId) {
+    setEnrolledIds(toggleEnrollCourse(user?.id, courseId))
+  }
+
   function handleToggleModule(courseId, moduleId) {
-    const next = toggleCertModule(user?.id, courseId, moduleId)
-    setCertProgress(next)
+    setEnrolledIds(ensureEnrolled(user?.id, courseId))
+    setCertProgress(toggleCertModule(user?.id, courseId, moduleId))
   }
 
   function handleOpenModuleLesson(courseId, mod) {
+    setEnrolledIds(ensureEnrolled(user?.id, courseId))
     if (!(certProgress[courseId] || []).includes(mod.id)) {
-      const next = toggleCertModule(user?.id, courseId, mod.id)
-      setCertProgress(next)
+      setCertProgress(toggleCertModule(user?.id, courseId, mod.id))
     }
     navigate(`/learn/${moduleSlug(mod)}`, { state: { rawQuery: mod.topic } })
   }
 
   function startExam(course) {
+    setEnrolledIds(ensureEnrolled(user?.id, course.id))
     setExamCourse(course)
     setAnswers({})
     setExamResult(null)
+  }
+
+  function openCertificateModal(cert) {
+    setPreviewCert(cert)
+    setEditingCertName(cert.recipientName || displayName)
+  }
+
+  function handleSaveCertName() {
+    if (!previewCert || !editingCertName.trim()) return
+    const updated = updateCertificateRecipientName(user?.id, previewCert.courseId, editingCertName)
+    setEarnedCerts(updated)
+    setPreviewCert(updated[previewCert.courseId])
   }
 
   function submitExam() {
@@ -310,17 +458,20 @@ export default function Certifications() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
       {/* Header */}
-      <Reveal className="mb-10 text-center">
-        <p className="text-xs font-semibold uppercase tracking-widest text-signal">Certification Tracks</p>
+      <Reveal className="mb-8 text-center">
+        <p className="text-xs font-semibold uppercase tracking-widest text-signal">Certification Courses</p>
         <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-          Code Orbit Certifications
+          Choose Your Certification Track
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-500 sm:text-base dark:text-slate-400">
-          Complete structured DSA &amp; System Design courses, pass the graded assessment (80%+), and download your verified Certificate of Completion.
+          Search across 6 structured CS &amp; System Design courses, enroll in the track you want, pass the graded exam (80%+), and download or publish your verified credential on LinkedIn.
         </p>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-signal/30 bg-signal/10 px-3 py-1 text-xs font-semibold text-signal">
             <GraduationCap size={14} /> {earnedCount} / {CERTIFICATION_COURSES.length} Certificates Earned
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1 text-xs font-medium text-slate-500 dark:border-surface-border dark:text-slate-400">
+            <UserCheck size={13} /> {enrolledIds.length} Enrolled
           </span>
           {user && (
             <Link to="/dashboard" className="btn-secondary py-1.5 text-xs">
@@ -329,6 +480,48 @@ export default function Certifications() {
           )}
         </div>
       </Reveal>
+
+      {/* Search Bar & Tier Filter */}
+      <div className="mb-8 space-y-3">
+        <div className="mx-auto max-w-xl">
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white/70 px-3.5 py-2.5 transition focus-within:border-slate-900/50 dark:border-surface-border dark:bg-surface-card/70 dark:focus-within:border-white/50">
+            <Search size={15} className="shrink-0 text-slate-400" />
+            <input
+              value={courseSearch}
+              onChange={(e) => setCourseSearch(e.target.value)}
+              placeholder="Search courses, skills, or topics (e.g., System Design, Graphs, Tries, Sorting)..."
+              className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
+            />
+            {courseSearch && (
+              <button
+                type="button"
+                onClick={() => setCourseSearch('')}
+                aria-label="Clear course search"
+                className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap justify-center gap-1.5">
+          {TIER_FILTERS.map((tier) => (
+            <button
+              key={tier}
+              type="button"
+              onClick={() => setTierFilter(tier)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                tierFilter === tier
+                  ? 'border-slate-900 bg-accent text-accent-fg dark:border-white'
+                  : 'border-slate-200 bg-white/50 text-slate-600 hover:border-slate-400 hover:text-slate-900 dark:border-surface-border dark:bg-white/[0.02] dark:text-slate-400 dark:hover:border-white/30 dark:hover:text-white'
+              }`}
+            >
+              {tier}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {verifyId && (
         <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-signal/40 bg-signal/10 px-5 py-4">
@@ -353,70 +546,107 @@ export default function Certifications() {
       )}
 
       {/* Course Selector Cards */}
-      <Reveal stagger={0.05} className="mb-8 grid auto-rows-fr gap-4 md:grid-cols-3">
-        {CERTIFICATION_COURSES.map((course) => {
-          const done = (certProgress[course.id] || []).length
-          const pct = Math.round((done / course.modules.length) * 100)
-          const cert = earnedCerts[course.id]
-          const isSelected = course.id === activeCourse.id
+      {filteredCourses.length === 0 ? (
+        <div className="card mb-8 p-10 text-center">
+          <p className="text-sm text-slate-400">
+            No courses match &ldquo;{courseSearch || tierFilter}&rdquo;.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setCourseSearch('')
+              setTierFilter('All')
+            }}
+            className="btn-secondary mt-3 text-xs"
+          >
+            Show All {CERTIFICATION_COURSES.length} Courses
+          </button>
+        </div>
+      ) : (
+        <Reveal stagger={0.04} className="mb-8 grid auto-rows-fr gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredCourses.map((course) => {
+            const done = (certProgress[course.id] || []).length
+            const pct = Math.round((done / course.modules.length) * 100)
+            const cert = earnedCerts[course.id]
+            const enrolled = enrolledIds.includes(course.id)
+            const isSelected = course.id === activeCourse.id
 
-          return (
-            <motion.button
-              key={course.id}
-              type="button"
-              variants={revealItem}
-              onClick={() => setSelectedId(course.id)}
-              className={`card flex h-full flex-col justify-between p-5 text-left transition ${
-                isSelected
-                  ? 'border-signal/60 ring-1 ring-signal/30'
-                  : 'card-hover'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-slate-400">{course.code}</span>
-                  {cert ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-signal/40 bg-signal/10 px-2.5 py-0.5 text-[11px] font-semibold text-signal">
-                      <ShieldCheck size={12} /> Certified
+            return (
+              <motion.div
+                key={course.id}
+                variants={revealItem}
+                onClick={() => setSelectedId(course.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && setSelectedId(course.id)}
+                className={`card flex h-full cursor-pointer flex-col justify-between p-5 text-left transition ${
+                  isSelected ? 'border-signal/60 ring-1 ring-signal/30' : 'card-hover'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-slate-400">
+                      {course.code} · {course.tier}
                     </span>
-                  ) : (
-                    <span className="rounded-full border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:border-surface-border dark:text-slate-400">
-                      {pct}% modules
+                    {cert ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-signal/40 bg-signal/10 px-2.5 py-0.5 text-[11px] font-semibold text-signal">
+                        <ShieldCheck size={12} /> Certified
+                      </span>
+                    ) : enrolled ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 text-[11px] font-semibold text-signal">
+                        Enrolled · {pct}%
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-slate-200 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:border-surface-border dark:text-slate-400">
+                        {course.estimatedHours} hrs
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-3 font-display text-base font-bold text-slate-900 dark:text-white">
+                    {course.title}
+                  </h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {course.summary}
+                  </p>
+                </div>
+
+                <div className="mt-4">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5">
+                    <div className="h-full rounded-full bg-signal transition-all" style={{ width: `${cert ? 100 : pct}%` }} />
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[11px]">
+                    <span className="font-medium text-slate-400">{course.duration}</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {isSelected ? 'Selected' : 'View Syllabus →'}
                     </span>
-                  )}
+                  </div>
                 </div>
-                <h2 className="mt-3 font-display text-base font-bold text-slate-900 dark:text-white">
-                  {course.title}
-                </h2>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                  {course.summary}
-                </p>
-              </div>
-              <div className="mt-4">
-                <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-white/5">
-                  <div className="h-full rounded-full bg-signal transition-all" style={{ width: `${cert ? 100 : pct}%` }} />
-                </div>
-                <p className="mt-2 text-[11px] font-medium text-slate-400">{course.duration}</p>
-              </div>
-            </motion.button>
-          )
-        })}
-      </Reveal>
+              </motion.div>
+            )
+          })}
+        </Reveal>
+      )}
 
       {/* Selected Course Syllabus & Exam */}
       <div className="card p-6 sm:p-8">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-center dark:border-surface-border">
-          <div>
+        <div className="flex flex-col justify-between gap-4 border-b border-slate-200/80 pb-6 lg:flex-row lg:items-start dark:border-surface-border">
+          <div className="max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-signal/30 bg-signal/10 px-2.5 py-0.5 text-xs font-semibold text-signal">
                 {activeCourse.level}
               </span>
-              <span className="text-xs text-slate-400">{activeCourse.duration}</span>
+              <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                <Clock size={12} /> {activeCourse.duration}
+              </span>
+              <span className="text-xs text-slate-400">· Pass ≥ {activeCourse.passingScore}%</span>
             </div>
             <h2 className="mt-2 font-display text-2xl font-bold text-slate-900 dark:text-white">
               {activeCourse.title}
             </h2>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <strong className="text-slate-700 dark:text-slate-200">Prerequisites:</strong> {activeCourse.prerequisites}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {activeCourse.skills.map((skill) => (
                 <span
                   key={skill}
@@ -429,14 +659,24 @@ export default function Certifications() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            {!earnedCerts[activeCourse.id] && (
+              <button
+                type="button"
+                onClick={() => handleToggleEnroll(activeCourse.id)}
+                className={isEnrolled ? 'btn-secondary text-xs text-signal' : 'btn-secondary text-xs'}
+              >
+                {isEnrolled ? <Check size={14} className="text-signal" /> : <UserCheck size={14} />}
+                {isEnrolled ? 'Enrolled' : 'Choose This Course'}
+              </button>
+            )}
             {earnedCerts[activeCourse.id] && (
               <>
                 <button
                   type="button"
-                  onClick={() => setPreviewCert(earnedCerts[activeCourse.id])}
+                  onClick={() => openCertificateModal(earnedCerts[activeCourse.id])}
                   className="btn-secondary text-xs"
                 >
-                  <Award size={14} className="text-signal" /> View Certificate
+                  <Award size={14} className="text-signal" /> View / Download Certificate
                 </button>
                 <a
                   href={buildLinkedInCertUrl(earnedCerts[activeCourse.id])}
@@ -454,6 +694,23 @@ export default function Certifications() {
           </div>
         </div>
 
+        {/* Learning Outcomes */}
+        {activeCourse.outcomes?.length > 0 && (
+          <div className="mt-6 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-surface-border dark:bg-white/[0.02]">
+            <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <Target size={13} className="text-signal" /> What You&apos;ll Master
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {activeCourse.outcomes.map((outcome) => (
+                <div key={outcome} className="flex items-start gap-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <Check size={13} className="mt-0.5 shrink-0 text-signal" />
+                  <span>{outcome}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Course Modules List */}
         <div className="mt-6">
           <div className="mb-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -469,7 +726,7 @@ export default function Certifications() {
               return (
                 <div
                   key={mod.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 transition hover:border-slate-300 dark:border-surface-border dark:bg-white/[0.02] dark:hover:border-white/20"
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 transition hover:border-slate-300 dark:border-surface-border dark:bg-white/[0.02] dark:hover:border-white/20"
                 >
                   <div className="flex min-w-0 items-start gap-3">
                     <button
@@ -487,6 +744,11 @@ export default function Certifications() {
                       <p className="mt-0.5 truncate text-sm font-semibold text-slate-900 dark:text-white">
                         {mod.title}
                       </p>
+                      {mod.focus && (
+                        <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                          {mod.focus}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <button
@@ -579,10 +841,17 @@ export default function Certifications() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => printCertificatePdf(examResult.cert)}
+                            className="btn-secondary text-xs"
+                          >
+                            <Printer size={14} /> Save PDF
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               const c = examResult.cert
                               setExamCourse(null)
-                              setPreviewCert(c)
+                              openCertificateModal(c)
                             }}
                             className="btn-secondary text-xs"
                           >
@@ -653,7 +922,7 @@ export default function Certifications() {
         )}
       </AnimatePresence>
 
-      {/* Earned Certificate Preview Modal */}
+      {/* Earned Certificate Preview & Download Modal */}
       <AnimatePresence>
         {previewCert && (
           <motion.div
@@ -668,7 +937,7 @@ export default function Certifications() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               onClick={(e) => e.stopPropagation()}
-              className="signal-border-glow relative w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface p-6 text-center text-white shadow-2xl sm:p-8"
+              className="signal-border-glow relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-surface-border bg-surface p-6 text-center text-white shadow-2xl sm:p-8"
             >
               <div className="dot-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(75%_65%_at_50%_20%,black,transparent)]" />
               <div
@@ -678,7 +947,7 @@ export default function Certifications() {
                 <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-signal shadow-signal" />
               </div>
 
-              <div className="relative rounded-xl border border-signal/30 bg-surface-card/75 px-5 py-6 backdrop-blur-md sm:px-8 sm:py-7">
+              <div className="relative rounded-xl border border-signal/30 bg-surface-card/80 px-5 py-6 backdrop-blur-md sm:px-8 sm:py-7">
                 <div className="flex justify-end">
                   <button
                     type="button"
@@ -700,8 +969,21 @@ export default function Certifications() {
                 <p className="text-xs text-slate-400">has completed the curriculum and passed the graded assessment for</p>
                 <p className="mt-1.5 font-display text-xl font-bold text-slate-100">{previewCert.courseTitle}</p>
                 <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-signal/35 bg-signal/10 px-4 py-1 font-mono text-xs font-semibold text-signal">
-                  Score: {previewCert.score}% · Rank: {previewCert.rank}
+                  Score: {previewCert.score}% · Rank: {previewCert.rank} · {previewCert.estimatedHours || 6} hrs
                 </span>
+
+                {previewCert.skills?.length > 0 && (
+                  <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+                    {previewCert.skills.slice(0, 6).map((s) => (
+                      <span
+                        key={s}
+                        className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-slate-300"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 <div className="mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-surface-border pt-5 text-left text-xs">
                   <div>
@@ -718,7 +1000,24 @@ export default function Certifications() {
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+                {/* Recipient Name Editor for CV / LinkedIn */}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+                  <input
+                    value={editingCertName}
+                    onChange={(e) => setEditingCertName(e.target.value)}
+                    placeholder="Full name on certificate"
+                    className="w-48 bg-transparent text-xs text-white outline-none placeholder:text-slate-500 sm:w-56"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveCertName}
+                    className="rounded-lg border border-signal/40 bg-signal/15 px-2.5 py-1 text-[11px] font-semibold text-signal transition hover:bg-signal/25"
+                  >
+                    Update Name
+                  </button>
+                </div>
+
+                <div className="mt-5 flex flex-wrap justify-center gap-2.5">
                   <a
                     href={buildLinkedInCertUrl(previewCert)}
                     target="_blank"
@@ -732,7 +1031,14 @@ export default function Certifications() {
                     onClick={() => downloadCertificatePng(previewCert)}
                     className="btn-primary text-xs"
                   >
-                    <Download size={14} /> Download PNG Certificate
+                    <Download size={14} /> Download PNG (1600×1040)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => printCertificatePdf(previewCert)}
+                    className="btn-secondary text-xs"
+                  >
+                    <Printer size={14} /> Save / Print PDF
                   </button>
                 </div>
               </div>
