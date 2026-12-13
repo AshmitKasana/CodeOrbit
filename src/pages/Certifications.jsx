@@ -36,59 +36,141 @@ function downloadCertificatePng(cert) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  // Background
+  // 1. Code Orbit obsidian surface (#0a0a0b)
   ctx.fillStyle = '#0a0a0b'
   ctx.fillRect(0, 0, 1400, 900)
 
-  // Subtle radial glow
-  const grad = ctx.createRadialGradient(700, 220, 40, 700, 380, 640)
-  grad.addColorStop(0, 'rgba(16, 185, 129, 0.14)')
+  // 2. Subtle dot-grid texture matching the website hero
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)'
+  for (let x = 32; x < 1400; x += 28) {
+    for (let y = 32; y < 900; y += 28) {
+      ctx.beginPath()
+      ctx.arc(x, y, 1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  // 3. Signal-blue (#5b7fff) top ambient glow
+  const grad = ctx.createRadialGradient(700, 120, 30, 700, 260, 620)
+  grad.addColorStop(0, 'rgba(91, 127, 255, 0.22)')
+  grad.addColorStop(0.5, 'rgba(91, 127, 255, 0.06)')
   grad.addColorStop(1, 'rgba(10, 10, 11, 0)')
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 1400, 900)
 
-  // Outer & inner borders
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)'
+  // 4. Concentric orbital rings behind the top emblem (signature Home hero motif)
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  ctx.arc(700, 185, 210, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.16)'
+  ctx.beginPath()
+  ctx.arc(700, 185, 130, 0, Math.PI * 2)
+  ctx.stroke()
+  // Orbiting satellite dots
+  ctx.fillStyle = '#5b7fff'
+  ctx.beginPath()
+  ctx.arc(700 + 130 * Math.cos(-0.6), 185 + 130 * Math.sin(-0.6), 4.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'
+  ctx.beginPath()
+  ctx.arc(700 + 210 * Math.cos(2.5), 185 + 210 * Math.sin(2.5), 3.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  // 5. Liquid Glass framed card (#141416 + #26262a + signal border)
+  ctx.fillStyle = 'rgba(20, 20, 22, 0.82)'
+  ctx.strokeStyle = '#26262a'
   ctx.lineWidth = 2
-  ctx.strokeRect(48, 48, 1304, 804)
-  ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)'
+  ctx.beginPath()
+  ctx.roundRect(56, 56, 1288, 788, 28)
+  ctx.fill()
+  ctx.stroke()
+
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.38)'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  ctx.roundRect(74, 74, 1252, 752, 20)
+  ctx.stroke()
+
+  // 6. Code Orbit emblem mark at top center
+  ctx.save()
+  ctx.translate(700, 152)
+  ctx.fillStyle = 'rgba(91, 127, 255, 0.14)'
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.45)'
   ctx.lineWidth = 1.5
-  ctx.strokeRect(64, 64, 1272, 772)
-
-  // Top brand header
-  ctx.fillStyle = '#10b981'
-  ctx.font = '600 18px Inter, system-ui, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText('CODE ORBIT · CERTIFICATE OF COMPLETION', 700, 148)
-
-  ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 22px Inter, system-ui, sans-serif'
-  ctx.fillText('This certifies that', 700, 235)
-
-  // Recipient name
+  ctx.beginPath()
+  ctx.arc(0, 0, 32, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
   ctx.fillStyle = '#ffffff'
-  ctx.font = '700 58px Inter, system-ui, sans-serif'
-  ctx.fillText(cert.recipientName || 'Code Orbit Learner', 700, 320)
+  ctx.beginPath()
+  ctx.arc(0, 0, 4.5, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.rotate((-28 * Math.PI) / 180)
+  ctx.strokeStyle = '#5b7fff'
+  ctx.lineWidth = 2.2
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 19, 8, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.restore()
 
-  // Accent divider
-  ctx.fillStyle = '#10b981'
-  ctx.fillRect(540, 355, 320, 3)
+  // 7. Brand & Eyebrow
+  ctx.textAlign = 'center'
+  ctx.fillStyle = '#5b7fff'
+  ctx.font = '600 16px Inter, system-ui, sans-serif'
+  ctx.fillText('CODE ORBIT  ·  CERTIFICATE OF COMPLETION', 700, 224)
 
   ctx.fillStyle = '#94a3b8'
-  ctx.font = '400 22px Inter, system-ui, sans-serif'
-  ctx.fillText('has successfully completed the curriculum and graded assessment for', 700, 420)
+  ctx.font = '400 20px Inter, system-ui, sans-serif'
+  ctx.fillText('This certifies that', 700, 286)
 
-  // Course Title
+  // 8. Recipient name
   ctx.fillStyle = '#f8fafc'
-  ctx.font = '700 36px Inter, system-ui, sans-serif'
-  ctx.fillText(cert.courseTitle, 700, 490)
+  ctx.font = '700 58px Inter, system-ui, sans-serif'
+  ctx.fillText(cert.recipientName || 'Code Orbit Learner', 700, 362)
 
-  // Score & Honors Pill
-  ctx.fillStyle = '#10b981'
-  ctx.font = '600 20px monospace'
-  ctx.fillText(`Exam Score: ${cert.score}%   ·   Rank: ${cert.rank || 'Orbit Learner'}`, 700, 555)
+  // Signal-blue accent divider
+  const lineGrad = ctx.createLinearGradient(520, 0, 880, 0)
+  lineGrad.addColorStop(0, 'rgba(91, 127, 255, 0)')
+  lineGrad.addColorStop(0.5, 'rgba(91, 127, 255, 0.9)')
+  lineGrad.addColorStop(1, 'rgba(91, 127, 255, 0)')
+  ctx.fillStyle = lineGrad
+  ctx.fillRect(520, 392, 360, 2.5)
 
-  // Footer metadata
+  ctx.fillStyle = '#94a3b8'
+  ctx.font = '400 20px Inter, system-ui, sans-serif'
+  ctx.fillText('has completed the curriculum and passed the graded assessment for', 700, 448)
+
+  // 9. Course Title
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '700 34px Inter, system-ui, sans-serif'
+  ctx.fillText(cert.courseTitle, 700, 506)
+
+  // 10. Score & Rank glass pill
+  const pillText = `SCORE: ${cert.score}%   ·   RANK: ${(cert.rank || 'Orbit Learner').toUpperCase()}`
+  ctx.font = '600 17px "JetBrains Mono", monospace'
+  const pillW = Math.max(430, ctx.measureText(pillText).width + 56)
+  ctx.fillStyle = 'rgba(91, 127, 255, 0.12)'
+  ctx.strokeStyle = 'rgba(91, 127, 255, 0.35)'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  ctx.roundRect(700 - pillW / 2, 542, pillW, 44, 22)
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = '#9bb3ff'
+  ctx.fillText(pillText, 700, 570)
+
+  // 11. Footer divider & signature
+  ctx.strokeStyle = '#26262a'
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  ctx.moveTo(130, 680)
+  ctx.lineTo(1270, 680)
+  ctx.stroke()
+
   const issuedDate = new Date(cert.issuedAt).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -98,18 +180,18 @@ function downloadCertificatePng(cert) {
   ctx.textAlign = 'left'
   ctx.fillStyle = '#ffffff'
   ctx.font = '600 24px Inter, system-ui, sans-serif'
-  ctx.fillText('Ashmit Kasana', 140, 725)
-  ctx.fillStyle = '#64748b'
-  ctx.font = '400 16px Inter, system-ui, sans-serif'
-  ctx.fillText('Founder & Creator, Code Orbit', 140, 755)
+  ctx.fillText('Ashmit Kasana', 130, 735)
+  ctx.fillStyle = '#5b7fff'
+  ctx.font = '600 13px Inter, system-ui, sans-serif'
+  ctx.fillText('●  OWNER & CREATOR, CODE ORBIT', 130, 764)
 
   ctx.textAlign = 'right'
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '600 20px monospace'
-  ctx.fillText(cert.credentialId, 1260, 725)
-  ctx.fillStyle = '#64748b'
-  ctx.font = '400 16px Inter, system-ui, sans-serif'
-  ctx.fillText(`Issued ${issuedDate} · codeorbit21.netlify.app`, 1260, 755)
+  ctx.fillStyle = '#f8fafc'
+  ctx.font = '600 19px "JetBrains Mono", monospace'
+  ctx.fillText(cert.credentialId, 1270, 735)
+  ctx.fillStyle = '#94a3b8'
+  ctx.font = '400 15px Inter, system-ui, sans-serif'
+  ctx.fillText(`Issued ${issuedDate} · codeorbit21.netlify.app`, 1270, 764)
 
   const link = document.createElement('a')
   link.download = `${cert.credentialId}.png`
@@ -514,53 +596,65 @@ export default function Certifications() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl overflow-hidden rounded-2xl border border-signal/40 bg-[#0a0a0b] p-8 text-center text-white shadow-2xl"
+              className="signal-border-glow relative w-full max-w-2xl overflow-hidden rounded-2xl border border-surface-border bg-surface p-6 text-center text-white shadow-2xl sm:p-8"
             >
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setPreviewCert(null)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-signal/40 bg-signal/10 text-signal">
-                <OrbitMark size={22} spin />
-              </div>
-              <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-signal">
-                Code Orbit · Certificate of Completion
-              </p>
-              <p className="mt-4 text-xs text-slate-400">This certifies that</p>
-              <h3 className="mt-1 font-display text-3xl font-bold text-white">{previewCert.recipientName}</h3>
-              <div className="mx-auto my-3 h-0.5 w-32 bg-signal/70" />
-              <p className="text-xs text-slate-400">has completed the curriculum and assessment for</p>
-              <p className="mt-1.5 font-display text-xl font-bold text-slate-100">{previewCert.courseTitle}</p>
-              <p className="mt-2 font-mono text-xs text-signal">
-                Score: {previewCert.score}% · Rank: {previewCert.rank}
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5 text-left text-xs">
-                <div>
-                  <p className="font-semibold text-white">Ashmit Kasana</p>
-                  <p className="text-slate-400">Owner &amp; Creator, Code Orbit</p>
-                </div>
-                <div className="text-right font-mono">
-                  <p className="text-white">{previewCert.credentialId}</p>
-                  <p className="text-slate-400">
-                    Issued {new Date(previewCert.issuedAt).toLocaleDateString()}
-                  </p>
-                </div>
+              <div className="dot-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(75%_65%_at_50%_20%,black,transparent)]" />
+              <div
+                aria-hidden="true"
+                className="orbit-ring pointer-events-none absolute left-1/2 top-4 h-[260px] w-[260px] -translate-x-1/2 opacity-50"
+              >
+                <span className="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-signal shadow-signal" />
               </div>
 
-              <div className="mt-6 flex justify-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => downloadCertificatePng(previewCert)}
-                  className="btn-primary text-xs"
-                >
-                  <Download size={14} /> Download PNG Certificate
-                </button>
+              <div className="relative rounded-xl border border-signal/30 bg-surface-card/75 px-5 py-6 backdrop-blur-md sm:px-8 sm:py-7">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewCert(null)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-signal/40 bg-signal/10 text-signal shadow-signal">
+                  <OrbitMark size={22} spin />
+                </div>
+                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-signal">
+                  Code Orbit · Certificate of Completion
+                </p>
+                <p className="mt-4 text-xs text-slate-400">This certifies that</p>
+                <h3 className="mt-1 font-display text-3xl font-bold tracking-tight text-white">{previewCert.recipientName}</h3>
+                <div className="mx-auto my-3 h-0.5 w-36 bg-gradient-to-r from-transparent via-signal to-transparent" />
+                <p className="text-xs text-slate-400">has completed the curriculum and passed the graded assessment for</p>
+                <p className="mt-1.5 font-display text-xl font-bold text-slate-100">{previewCert.courseTitle}</p>
+                <span className="mt-3 inline-flex items-center gap-2 rounded-full border border-signal/35 bg-signal/10 px-4 py-1 font-mono text-xs font-semibold text-signal">
+                  Score: {previewCert.score}% · Rank: {previewCert.rank}
+                </span>
+
+                <div className="mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-surface-border pt-5 text-left text-xs">
+                  <div>
+                    <p className="font-display font-semibold text-white">Ashmit Kasana</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-signal">
+                      <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Owner &amp; Creator, Code Orbit
+                    </p>
+                  </div>
+                  <div className="text-right font-mono">
+                    <p className="font-semibold text-white">{previewCert.credentialId}</p>
+                    <p className="text-slate-400">
+                      Issued {new Date(previewCert.issuedAt).toLocaleDateString()} · codeorbit21.netlify.app
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => downloadCertificatePng(previewCert)}
+                    className="btn-primary text-xs"
+                  >
+                    <Download size={14} /> Download PNG Certificate
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>
