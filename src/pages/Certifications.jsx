@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Circle,
   Download,
+  ExternalLink,
   GraduationCap,
   RotateCcw,
   ShieldCheck,
@@ -199,9 +200,40 @@ function downloadCertificatePng(cert) {
   link.click()
 }
 
+function LinkedInMark({ size = 14 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="shrink-0">
+      <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77z" />
+    </svg>
+  )
+}
+
+function buildLinkedInCertUrl(cert) {
+  const issued = new Date(cert.issuedAt || Date.now())
+  const siteOrigin =
+    typeof window !== 'undefined' && window.location.origin.startsWith('http')
+      ? window.location.origin
+      : 'https://codeorbit21.netlify.app'
+  const certUrl = `${siteOrigin}/certifications?verify=${encodeURIComponent(cert.credentialId)}&course=${encodeURIComponent(cert.courseId)}`
+  const params = new URLSearchParams({
+    startTask: 'CERTIFICATION_NAME',
+    name: cert.courseTitle,
+    organizationName: 'Code Orbit',
+    issueYear: String(issued.getFullYear()),
+    issueMonth: String(issued.getMonth() + 1),
+    certUrl,
+    certId: cert.credentialId,
+  })
+  return `https://www.linkedin.com/profile/add?${params.toString()}`
+}
+
 export default function Certifications() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const verifyId = searchParams.get('verify')
+  const verifyCourseId = searchParams.get('course')
+  const verifiedCourse = CERTIFICATION_COURSES.find((c) => c.id === verifyCourseId)
 
   const displayName =
     user?.user_metadata?.name ||
@@ -210,7 +242,7 @@ export default function Certifications() {
     user?.email?.split('@')[0] ||
     'Code Orbit Learner'
 
-  const [selectedId, setSelectedId] = useState(CERTIFICATION_COURSES[0].id)
+  const [selectedId, setSelectedId] = useState(verifiedCourse?.id || CERTIFICATION_COURSES[0].id)
   const [certProgress, setCertProgress] = useState(() => getCertProgress(user?.id))
   const [earnedCerts, setEarnedCerts] = useState(() => getEarnedCertificates(user?.id))
 
@@ -298,6 +330,28 @@ export default function Certifications() {
         </div>
       </Reveal>
 
+      {verifyId && (
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-signal/40 bg-signal/10 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-signal/40 bg-signal/15 text-signal">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-signal">
+                Verified Code Orbit Credential
+              </p>
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                {verifiedCourse ? verifiedCourse.title : 'Code Orbit Certification'} ·{' '}
+                <span className="font-mono">{verifyId}</span>
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full border border-signal/30 bg-signal/15 px-3 py-1 font-mono text-xs font-semibold text-signal">
+            Authentic
+          </span>
+        </div>
+      )}
+
       {/* Course Selector Cards */}
       <Reveal stagger={0.05} className="mb-8 grid auto-rows-fr gap-4 md:grid-cols-3">
         {CERTIFICATION_COURSES.map((course) => {
@@ -376,13 +430,23 @@ export default function Certifications() {
 
           <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             {earnedCerts[activeCourse.id] && (
-              <button
-                type="button"
-                onClick={() => setPreviewCert(earnedCerts[activeCourse.id])}
-                className="btn-secondary text-xs"
-              >
-                <Award size={14} className="text-signal" /> View Certificate
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setPreviewCert(earnedCerts[activeCourse.id])}
+                  className="btn-secondary text-xs"
+                >
+                  <Award size={14} className="text-signal" /> View Certificate
+                </button>
+                <a
+                  href={buildLinkedInCertUrl(earnedCerts[activeCourse.id])}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#0a66c2]/40 bg-[#0a66c2] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#004182]"
+                >
+                  <LinkedInMark size={14} /> Add to LinkedIn <ExternalLink size={11} />
+                </a>
+              </>
             )}
             <button type="button" onClick={() => startExam(activeCourse)} className="btn-primary text-xs">
               <Sparkles size={14} /> {earnedCerts[activeCourse.id] ? 'Retake Exam' : 'Take Certification Exam'}
@@ -498,12 +562,20 @@ export default function Certifications() {
                     <div className="mt-6 flex flex-wrap justify-center gap-2.5">
                       {examResult.passed ? (
                         <>
+                          <a
+                            href={buildLinkedInCertUrl(examResult.cert)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#0a66c2]/40 bg-[#0a66c2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#004182]"
+                          >
+                            <LinkedInMark size={14} /> Publish on LinkedIn <ExternalLink size={11} />
+                          </a>
                           <button
                             type="button"
                             onClick={() => downloadCertificatePng(examResult.cert)}
                             className="btn-primary text-xs"
                           >
-                            <Download size={14} /> Download Certificate (PNG)
+                            <Download size={14} /> Download PNG
                           </button>
                           <button
                             type="button"
@@ -646,7 +718,15 @@ export default function Certifications() {
                   </div>
                 </div>
 
-                <div className="mt-6 flex justify-center gap-2.5">
+                <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+                  <a
+                    href={buildLinkedInCertUrl(previewCert)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#0a66c2]/40 bg-[#0a66c2] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#004182]"
+                  >
+                    <LinkedInMark size={14} /> Add to LinkedIn Profile <ExternalLink size={11} />
+                  </a>
                   <button
                     type="button"
                     onClick={() => downloadCertificatePng(previewCert)}
