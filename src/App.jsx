@@ -32,6 +32,7 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
 const AuthCallback = lazy(() => import('./pages/AuthCallback'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Certifications = lazy(() => import('./pages/Certifications'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Settings = lazy(() => import('./pages/Settings'))
 const NotFound = lazy(() => import('./pages/NotFound'))
@@ -108,6 +109,7 @@ export default function App() {
               <Route path="/roadmap" element={page(<Roadmap />)} />
               <Route path="/practice" element={page(<Practice />)} />
               <Route path="/interview" element={page(<Interview />)} />
+              <Route path="/certifications" element={page(<Certifications />)} />
               <Route path="/about" element={page(<About />)} />
 
               <Route path="/login" element={page(<Login />)} />

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bookmark, ChevronRight, LayoutDashboard, LogOut, Settings, User } from 'lucide-react'
+import { Bookmark, ChevronRight, GraduationCap, LayoutDashboard, LogOut, Settings, User } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 
 const ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/certifications', label: 'Certifications', icon: GraduationCap },
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/bookmarks', label: 'Bookmarks', icon: Bookmark },
   { to: '/settings', label: 'Settings', icon: Settings },

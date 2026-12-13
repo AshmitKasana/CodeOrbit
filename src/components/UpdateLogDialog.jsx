@@ -31,11 +31,11 @@ const UPDATES = [
   },
   {
     icon: Layers,
-    tag: 'Cheat Sheets & Dashboard',
-    title: 'Expanded Pattern Matrix & Upgraded Learner Dashboard',
+    tag: 'Certifications & Rewards',
+    title: 'Certification Courses, Exams & Level-Up Badges',
     description:
-      'Added Prefix Sum & Trie to the Pattern Decision Guide, A* & Floyd-Warshall to Big-O tables, and a redesigned after-login Dashboard with quick launch and live progress tracking.',
-    links: [{ label: 'View Topics', to: '/topics' }],
+      'Complete 3 structured certification tracks (DSA Foundations, Trees/Graphs/DP, and System Design), pass 80%+ graded exams to download PNG certificates, and claim Level 1–5 rank rewards on your Dashboard.',
+    links: [{ label: 'Explore Certifications', to: '/certifications' }],
   },
 ]
 

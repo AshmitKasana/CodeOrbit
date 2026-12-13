@@ -140,6 +140,106 @@ export function evaluateBadges(stats, roadmapTotal = 0) {
   return BADGES.map((badge) => ({ ...badge, earned: Boolean(badge.earned(stats, roadmapTotal)) }))
 }
 
+// --- Level-Up Rewards & Rank Badges -------------------------------------------
+
+const CLAIMED_REWARDS_KEY = 'dsa-ai:claimed-level-rewards'
+const SEEN_LEVEL_KEY = 'dsa-ai:seen-level'
+
+export const LEVEL_REWARDS = [
+  {
+    level: 1,
+    rank: 'Orbit Cadet',
+    badge: 'Cadet Emblem',
+    reward: 'Access to all 68+ interactive DSA guides & certification tracks',
+    xpRequired: 0,
+  },
+  {
+    level: 2,
+    rank: 'Algorithm Scout',
+    badge: 'Scout Crest',
+    reward: 'Unlocks Algorithm Scout profile badge & +25 bonus certification prep XP',
+    xpRequired: 100,
+  },
+  {
+    level: 3,
+    rank: 'Pattern Specialist',
+    badge: 'Pattern Shield',
+    reward: 'Unlocks Pattern Specialist badge & DSA Foundations honors seal',
+    xpRequired: 200,
+  },
+  {
+    level: 4,
+    rank: 'Complexity Architect',
+    badge: 'Architect Star',
+    reward: 'Unlocks Complexity Architect badge & Priority Graph/DP mastery seal',
+    xpRequired: 300,
+  },
+  {
+    level: 5,
+    rank: 'Orbit Grandmaster',
+    badge: 'Grandmaster Crown',
+    reward: 'Unlocks Orbit Grandmaster title & Distinguished Honors on all certificates',
+    xpRequired: 400,
+  },
+]
+
+export function getClaimedRewards(userId) {
+  try {
+    const raw = localStorage.getItem(scopedKey(CLAIMED_REWARDS_KEY, userId))
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function claimLevelReward(userId, level) {
+  const current = getClaimedRewards(userId)
+  if (current.includes(level)) return current
+  const next = [...current, level]
+  try {
+    localStorage.setItem(scopedKey(CLAIMED_REWARDS_KEY, userId), JSON.stringify(next))
+  } catch {
+    /* ignore storage errors */
+  }
+  return next
+}
+
+export function getSeenLevel(userId) {
+  try {
+    const raw = localStorage.getItem(scopedKey(SEEN_LEVEL_KEY, userId))
+    const n = Number(raw)
+    return Number.isFinite(n) && n >= 1 ? n : 1
+  } catch {
+    return 1
+  }
+}
+
+export function setSeenLevel(userId, level) {
+  try {
+    localStorage.setItem(scopedKey(SEEN_LEVEL_KEY, userId), String(level))
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+export function evaluateLevelRewards(currentLevel, claimedLevels = []) {
+  const claimedSet = new Set(claimedLevels)
+  return LEVEL_REWARDS.map((item) => ({
+    ...item,
+    unlocked: currentLevel >= item.level,
+    claimed: item.level === 1 ? true : claimedSet.has(item.level),
+  }))
+}
+
+export function currentRankForLevel(level) {
+  let active = LEVEL_REWARDS[0]
+  for (const r of LEVEL_REWARDS) {
+    if (level >= r.level) active = r
+  }
+  return active
+}
+
 /** The last `count` days ending today, each with whether there was activity. */
 export function recentDays(activity, count = 7, today = dayKey()) {
   // Step back from UTC-noon of `today` so daylight-saving shifts can never skip or repeat a day.
