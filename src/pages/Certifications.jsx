@@ -180,10 +180,10 @@ function downloadCertificatePng(cert) {
   ctx.textAlign = 'left'
   ctx.fillStyle = '#ffffff'
   ctx.font = '600 24px Inter, system-ui, sans-serif'
-  ctx.fillText('Ashmit Kasana', 130, 735)
+  ctx.fillText('Code Orbit', 130, 735)
   ctx.fillStyle = '#5b7fff'
   ctx.font = '600 13px Inter, system-ui, sans-serif'
-  ctx.fillText('●  OWNER & CREATOR, CODE ORBIT', 130, 764)
+  ctx.fillText('●  VERIFIED CURRICULUM CREDENTIAL', 130, 764)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = '#f8fafc'
@@ -633,9 +633,9 @@ export default function Certifications() {
 
                 <div className="mt-7 flex flex-wrap items-end justify-between gap-4 border-t border-surface-border pt-5 text-left text-xs">
                   <div>
-                    <p className="font-display font-semibold text-white">Ashmit Kasana</p>
+                    <p className="font-display font-semibold text-white">Code Orbit</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-signal">
-                      <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Owner &amp; Creator, Code Orbit
+                      <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Verified Curriculum Credential
                     </p>
                   </div>
                   <div className="text-right font-mono">
